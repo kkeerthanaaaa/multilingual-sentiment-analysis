@@ -196,22 +196,23 @@ Multilingual-Sentiment-Analysis-main/
 ## 5. Model Performance Metrics (Verified Held-Out Evaluations)
 
 ### A. Primary 3-Class Text Sentiment Model (`models/three_class_sentiment/evaluation_report.json`)
-- **Split:** `5,615` train / `1,404` test
-- **Overall Accuracy:** **`88.60%`**
-- **Macro F1:** **`0.8476`** | **Macro Precision:** `0.8894` | **Macro Recall:** **`0.8171`**
-- **Per-Class F1:** Negative `0.8856` (673), Positive `0.8924` (692), Neutral `0.7647` (39)
-- **Per-Language Accuracy:** Tulu `100.0%`, Kannada `92.24%`, Telugu `91.38%`, Tamil `89.66%`, Malayalam `89.22%`, Assamese `86.96%`, Bodo `83.48%`, Bhojpuri `75.0%`, Dogri `66.67%`, Konkani `66.67%`, Santali `33.33%` *(note: ultra-low-resource languages have small test counts of 2–4 samples)*.
+- **Train Pool:** `10,168` samples (`5,615` regional train + balanced English/Indic `tweet_eval`, `MELD`, `IndicSentiment`, and factual Assamese FLEURS / regional Wikipedia neutral examples with zero test overlap) | **Held-Out Regional Test Split:** `1,404` samples
+- **Overall Accuracy:** **`87.75%`**
+- **Macro F1:** **`0.8057`** | **Macro Precision:** `0.8084` | **Macro Recall:** **`0.8032`**
+- **Per-Class F1:** Negative `0.8791` (673), Positive `0.8887` (692), Neutral `0.6494` (39)
+- **Per-Language Accuracy:** Tulu `100.0%`, Tamil `90.09%`, Telugu `90.09%`, Kannada `89.22%`, Malayalam `87.93%`, Assamese `85.65%`, Bodo `84.78%`, Bhojpuri `75.0%`, Dogri `66.67%`, Konkani `66.67%`, Santali `33.33%`
 
 ### B. 5-Emotion Hybrid Text Ensemble (`models/hybrid_sentiment/evaluation_report.json`)
-- **Split:** `5,615` train / `1,404` test
-- **Overall Accuracy:** **`82.69%`**
-- **Macro F1:** **`0.7042`** | **Macro Precision:** `0.8408` | **Macro Recall:** `0.6328`
-- **Per-Class F1:** Joy `0.87`, Sadness `0.81`, Neutral `0.70`, Anger `0.57`, Fear `0.57`
+- **Train Pool:** `10,168` samples | **Held-Out Regional Test Split:** `1,404` samples
+- **Overall Accuracy:** **`83.90%`**
+- **Macro F1:** **`0.6634`** | **Macro Precision:** `0.7608` | **Macro Recall:** `0.6085`
+- **Per-Class F1:** Joy `0.89`, Sadness `0.84`, Fear `0.63`, Anger `0.57`, Neutral `0.44` *(paired with primary 3-class polarity alignment at inference)*
 
-### C. Multimodal Fusion Models (`models/multimodal_fusion/evaluation_report.json`)
-- **Dataset:** `ajyy/MELD_audio` (`2,557` train / `1,088` held-out `dev` evaluation)
-- **Gated Multimodal Fusion (`fusion_gated.pt`):** **`64.89%`** accuracy, Macro F1 **`0.6182`** (best epoch `8`)
-- **Early Concatenation Fusion (`fusion_early.pt`):** **`64.43%`** accuracy, Macro F1 **`0.6058`** (best epoch `9`)
+### C. Multimodal Fusion & Supervised Audio Models
+- **Dataset (`models/multimodal_fusion/`):** `ajyy/MELD_audio` (`2,557` train / `1,088` dev 3-class; `2,284` train / `942` dev 5-mood)
+- **Gated Multimodal Fusion:** 3-Class **`64.89%`** accuracy (Macro F1 `0.6182`) | 5-Mood **`59.66%`** accuracy
+- **Early Concatenation Fusion:** 3-Class **`64.43%`** accuracy (Macro F1 `0.6058`) | 5-Mood **`60.30%`** accuracy
+- **Supervised Acoustic Classifier (`models/audio_sentiment/`):** Trained on `RAVDESS` + `MELD` standardized `16kHz` `88-d` `eGeMAPSv02` (`4,044` train / `1,118` eval; **`72.16%`** 3-class / **`60.80%`** 5-emotion unseen RAVDESS actor accuracy).
 
 ---
 
