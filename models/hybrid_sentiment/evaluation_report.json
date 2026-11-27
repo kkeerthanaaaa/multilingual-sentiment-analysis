@@ -1,0 +1,31 @@
+{
+  "model_type": "hybrid",
+  "model_path": "models\\hybrid_sentiment\\hybrid_sentiment_pipeline.joblib",
+  "train_samples": 5615,
+  "test_samples": 1404,
+  "overall_accuracy": 0.8269,
+  "macro_f1": 0.7042,
+  "macro_precision": 0.8408,
+  "macro_recall": 0.6328,
+  "per_language_accuracy": {
+    "assamese": 0.8225,
+    "bhojpuri": 0.6667,
+    "bodo": 0.8009,
+    "dogri": 1.0,
+    "kannada": 0.7792,
+    "konkani": 0.75,
+    "malayalam": 0.8412,
+    "santali": 0.6667,
+    "tamil": 0.8621,
+    "telugu": 0.8615,
+    "tulu": 0.5
+  },
+  "classification_report": "              precision    recall  f1-score   support\n\n       anger       0.73      0.46      0.57        69\n        fear       0.91      0.42      0.57        24\n         joy       0.85      0.89      0.87       692\n     neutral       0.92      0.56      0.70        39\n     sadness       0.80      0.83      0.81       580\n\n    accuracy                           0.83      1404\n   macro avg       0.84      0.63      0.70      1404\nweighted avg       0.83      0.83      0.82      1404\n",
+  "classes": [
+    "anger",
+    "fear",
+    "joy",
+    "neutral",
+    "sadness"
+  ]
+}

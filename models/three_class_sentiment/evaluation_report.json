@@ -1,0 +1,63 @@
+{
+  "model_type": "three_class_sentiment",
+  "classifier": "Hybrid Ensemble (Calibrated LinearSVC + Balanced LogReg + ComplementNB + XLM-R LogReg)",
+  "feature_extractors": "Word TF-IDF (1-3) + Char TF-IDF (2-6) + XLM-RoBERTa (768-d) Hybrid Blend",
+  "train_samples": 5615,
+  "test_samples": 1404,
+  "classes": [
+    "negative",
+    "neutral",
+    "positive"
+  ],
+  "train_class_distribution": {
+    "positive": 2760,
+    "negative": 2691,
+    "neutral": 164
+  },
+  "test_class_distribution": {
+    "positive": 692,
+    "negative": 673,
+    "neutral": 39
+  },
+  "overall_accuracy": 0.8818,
+  "macro_f1": 0.7773,
+  "macro_precision": 0.9206,
+  "macro_recall": 0.7256,
+  "per_language_accuracy": {
+    "assamese": 0.8739,
+    "bhojpuri": 0.5,
+    "bodo": 0.8348,
+    "dogri": 1.0,
+    "kannada": 0.9052,
+    "konkani": 0.6667,
+    "malayalam": 0.8966,
+    "santali": 0.6667,
+    "tamil": 0.8836,
+    "telugu": 0.9052,
+    "tulu": 1.0
+  },
+  "classification_report": "              precision    recall  f1-score   support\n\n    negative     0.8630    0.9079    0.8849       673\n     neutral     1.0000    0.3846    0.5556        39\n    positive     0.8987    0.8844    0.8915       692\n\n    accuracy                         0.8818      1404\n   macro avg     0.9206    0.7256    0.7773      1404\nweighted avg     0.8844    0.8818    0.8790      1404\n",
+  "confusion_matrix": [
+    [
+      611,
+      0,
+      62
+    ],
+    [
+      17,
+      15,
+      7
+    ],
+    [
+      80,
+      0,
+      612
+    ]
+  ],
+  "confusion_matrix_labels": [
+    "negative",
+    "neutral",
+    "positive"
+  ],
+  "labelling_derivation_note": "Derived 3-class labelling scheme: Joy -> Positive; Sadness, Anger, Fear -> Negative; Neutral -> Neutral. Model trained directly on these 3 labels."
+}

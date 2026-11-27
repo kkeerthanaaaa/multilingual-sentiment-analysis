@@ -1,0 +1,2447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Multilingual Regional-Language Sentiment Analysis · Research Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════════════════════
+   ROOT / DESIGN SYSTEM VARIABLES
+═══════════════════════════════════════════════════════════ */
+:root {
+  --bg:           #090d16;
+  --bg2:          #101626;
+  --bg3:          #172036;
+  --bg-card:      #131a2e;
+  --bg-hover:     #1c2642;
+  --border:       #24304f;
+  --border-light: #32426d;
+  --accent:       #4f7cff;
+  --accent-rgb:   79, 124, 255;
+  --accent2:      #8257e6;
+  --accent3:      #00d4aa;
+  --amber:        #f59e0b;
+  --rose:         #f43f5e;
+  --text:         #f1f5f9;
+  --text2:        #94a3b8;
+  --text3:        #64748b;
+  
+  /* Sentiment & Emotion Colors */
+  --positive:     #10b981;
+  --negative:     #ef4444;
+  --neutral-col:  #94a3b8;
+  --joy:          #fbbf24;
+  --sadness:      #60a5fa;
+  --anger:        #f87171;
+  --fear:         #a78bfa;
+  --neutral-emo:  #94a3b8;
+
+  --radius:       12px;
+  --radius-sm:    8px;
+  --radius-lg:    16px;
+  --shadow:       0 8px 30px rgba(0, 0, 0, 0.45);
+  --shadow-sm:    0 2px 10px rgba(0, 0, 0, 0.3);
+  --transition:   0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   RESET & TYPOGRAPHY
+═══════════════════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  font-size: 14.5px;
+  line-height: 1.6;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); text-decoration: none; }
+button { cursor: pointer; border: none; outline: none; font-family: inherit; }
+input, textarea, select {
+  font-family: inherit;
+  outline: none;
+  background: var(--bg3);
+  color: var(--text);
+}
+::selection { background: var(--accent); color: #fff; }
+
+/* Indic Scripts Font Fallback Stack */
+.indic-text {
+  font-family: 'Noto Sans', 'Segoe UI', 'Nirmala UI', system-ui, sans-serif;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+/* ═══════════════════════════════════════════════════════════
+   HEADER & NAVBAR
+═══════════════════════════════════════════════════════════ */
+header {
+  background: rgba(16, 22, 38, 0.85);
+  border-bottom: 1px solid var(--border);
+  padding: 0 2rem;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  backdrop-filter: blur(14px);
+}
+.header-inner {
+  max-width: 1380px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 68px;
+  gap: 1.5rem;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.logo-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  flex-shrink: 0;
+  box-shadow: 0 4px 15px rgba(79, 124, 255, 0.35);
+}
+.logo-sub {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text2);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+.status-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--text2);
+}
+#health-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #64748b;
+  transition: all var(--transition);
+}
+#health-dot.ok { background: var(--accent3); box-shadow: 0 0 8px var(--accent3); }
+#health-dot.err { background: var(--rose); box-shadow: 0 0 8px var(--rose); }
+
+/* Navigation Tabs */
+nav {
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+}
+.nav-inner {
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 0 2rem;
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+}
+.nav-inner::-webkit-scrollbar { height: 3px; }
+.tab-btn {
+  background: transparent;
+  color: var(--text2);
+  padding: 0 1.2rem;
+  height: 50px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  border-bottom: 3px solid transparent;
+  transition: color var(--transition), border-color var(--transition), background var(--transition);
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.tab-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.02); }
+.tab-btn.active {
+  color: #fff;
+  border-bottom-color: var(--accent);
+  background: rgba(79, 124, 255, 0.06);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   MAIN CONTAINER & PANELS
+═══════════════════════════════════════════════════════════ */
+main {
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 2.2rem 2rem;
+  min-height: calc(100vh - 170px);
+}
+.tab-panel { display: none; }
+.tab-panel.active { display: block; animation: fadeIn 0.25s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Section Header */
+.section-header { margin-bottom: 1.8rem; }
+.section-title {
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.section-desc {
+  font-size: 0.9rem;
+  color: var(--text2);
+  margin-top: 0.35rem;
+  max-width: 850px;
+  line-height: 1.6;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   CARD ARCHITECTURE
+═══════════════════════════════════════════════════════════ */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.6rem;
+  position: relative;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.card:hover { border-color: var(--border-light); }
+.card-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text2);
+  margin-bottom: 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.card-title span { color: var(--accent); font-weight: 500; text-transform: none; }
+
+/* Grid Systems */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6rem; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4rem; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.2rem; }
+@media(max-width: 1024px) {
+  .grid-2 { grid-template-columns: 1fr; }
+  .grid-3 { grid-template-columns: repeat(2, 1fr); }
+  .grid-4 { grid-template-columns: repeat(2, 1fr); }
+}
+@media(max-width: 640px) {
+  main { padding: 1.2rem 1rem; }
+  .grid-3, .grid-4 { grid-template-columns: 1fr; }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   FORM CONTROLS & INPUTS
+═══════════════════════════════════════════════════════════ */
+.form-group { margin-bottom: 1.2rem; }
+.form-label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text2);
+  margin-bottom: 0.45rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+select.custom-select {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 0.92rem;
+  font-weight: 500;
+  transition: all var(--transition);
+}
+select.custom-select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.2);
+}
+textarea, input[type="text"] {
+  width: 100%;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  padding: 0.95rem 1.1rem;
+  font-size: 0.98rem;
+  line-height: 1.6;
+  transition: border-color var(--transition), box-shadow var(--transition);
+  resize: vertical;
+}
+textarea:focus, input[type="text"]:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.2);
+}
+.char-counter {
+  font-size: 0.74rem;
+  color: var(--text3);
+  text-align: right;
+  margin-top: 5px;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   BUTTONS
+═══════════════════════════════════════════════════════════ */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.75rem 1.45rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.92rem;
+  font-weight: 600;
+  transition: all var(--transition);
+  white-space: nowrap;
+}
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff;
+  box-shadow: 0 4px 18px rgba(79, 124, 255, 0.35);
+}
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 24px rgba(79, 124, 255, 0.48);
+}
+.btn-primary:active { transform: translateY(0); }
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+.btn-secondary {
+  background: var(--bg3);
+  color: var(--text2);
+  border: 1px solid var(--border);
+}
+.btn-secondary:hover { color: var(--text); border-color: var(--border-light); background: var(--bg-hover); }
+.btn-sm { padding: 0.45rem 0.95rem; font-size: 0.82rem; }
+
+/* Spinner */
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: inline-block;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ═══════════════════════════════════════════════════════════
+   AUDIO DROPZONE & NATIVE WAVEFORM
+═══════════════════════════════════════════════════════════ */
+.drop-zone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 2.2rem 1.5rem;
+  text-align: center;
+  transition: all var(--transition);
+  cursor: pointer;
+  background: var(--bg3);
+  position: relative;
+}
+.drop-zone:hover, .drop-zone.drag-over {
+  border-color: var(--accent);
+  background: rgba(79, 124, 255, 0.08);
+}
+.drop-zone input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+.drop-icon { font-size: 2.4rem; margin-bottom: 0.6rem; }
+.drop-hint { font-size: 0.8rem; color: var(--text3); margin-top: 0.3rem; }
+
+/* Real-Time Waveform Canvas */
+.waveform-container {
+  background: #060911;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.85rem;
+  margin-top: 0.85rem;
+}
+.waveform-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  color: var(--text3);
+  margin-bottom: 0.45rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+canvas.waveform-canvas {
+  width: 100%;
+  height: 80px;
+  display: block;
+  border-radius: 4px;
+}
+
+/* Audio Player */
+audio { width: 100%; margin: 0.8rem 0; border-radius: var(--radius-sm); outline: none; }
+
+/* ═══════════════════════════════════════════════════════════
+   PREDICTION RESULTS & SENTIMENT CARDS
+═══════════════════════════════════════════════════════════ */
+.result-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.6rem;
+  display: none;
+  animation: fadeIn 0.3s ease;
+}
+.result-box.show { display: block; }
+
+.sentiment-hero {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 1.25rem 1.4rem;
+  margin-bottom: 1.4rem;
+}
+.sentiment-emoji {
+  font-size: 3.4rem;
+  line-height: 1;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.4));
+  flex-shrink: 0;
+}
+.sentiment-label {
+  font-size: 1.85rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+.sentiment-sub {
+  font-size: 0.85rem;
+  color: var(--text2);
+  margin-top: 4px;
+}
+
+/* Sentiment Colors */
+.sent-positive { color: var(--positive); }
+.sent-negative { color: var(--negative); }
+.sent-neutral  { color: var(--neutral-col); }
+
+/* Probability Bars */
+.prob-bar-list { display: flex; flex-direction: column; gap: 0.65rem; }
+.prob-row { display: flex; align-items: center; gap: 0.85rem; }
+.prob-label {
+  width: 85px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text2);
+  text-transform: capitalize;
+  text-align: right;
+  flex-shrink: 0;
+}
+.prob-track {
+  flex: 1;
+  height: 9px;
+  background: var(--bg);
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+}
+.prob-fill {
+  height: 100%;
+  border-radius: 6px;
+  transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.prob-pct {
+  width: 52px;
+  font-size: 0.82rem;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--text2);
+  text-align: right;
+  flex-shrink: 0;
+}
+
+/* Fills */
+.fill-positive { background: linear-gradient(90deg, #059669, #10b981); }
+.fill-negative { background: linear-gradient(90deg, #dc2626, #ef4444); }
+.fill-neutral  { background: linear-gradient(90deg, #475569, #94a3b8); }
+.fill-joy      { background: linear-gradient(90deg, #d97706, #fbbf24); }
+.fill-sadness  { background: linear-gradient(90deg, #2563eb, #60a5fa); }
+.fill-anger    { background: linear-gradient(90deg, #b91c1c, #f87171); }
+.fill-fear     { background: linear-gradient(90deg, #6d28d9, #a78bfa); }
+
+/* ═══════════════════════════════════════════════════════════
+   HYBRID MULTIMODAL FUSION CALLOUT & BADGES
+═══════════════════════════════════════════════════════════ */
+.research-alert {
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-left: 4px solid var(--amber);
+  border-radius: var(--radius-sm);
+  padding: 1.1rem 1.3rem;
+  margin-bottom: 1.4rem;
+  color: #fef3c7;
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+.research-alert-title {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: #fcd34d;
+  margin-bottom: 0.35rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.fusion-status-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 1.25rem 1.4rem;
+  margin-bottom: 1.4rem;
+}
+.fusion-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+}
+.badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 20px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.badge-untrained { background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.4); color: #fbbf24; }
+.badge-active { background: rgba(0, 212, 170, 0.15); border: 1px solid rgba(0, 212, 170, 0.4); color: var(--accent3); }
+.badge-offline { background: rgba(148, 163, 184, 0.12); border: 1px solid var(--border); color: var(--text3); }
+
+/* Architecture Dimension Pills */
+.dim-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.dim-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 0.9rem;
+  text-align: center;
+}
+.dim-title { font-size: 0.7rem; color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; }
+.dim-val { font-size: 1.05rem; font-weight: 700; color: var(--text); font-family: 'JetBrains Mono', monospace; margin-top: 2px; }
+
+/* ═══════════════════════════════════════════════════════════
+   META DETAILS & TEXT COMPARISON
+═══════════════════════════════════════════════════════════ */
+.meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.meta-item {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 0.95rem;
+}
+.meta-key {
+  font-size: 0.7rem;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.meta-val {
+  font-size: 0.88rem;
+  color: var(--text);
+  font-weight: 600;
+  margin-top: 2px;
+  word-break: break-word;
+}
+
+.text-compare-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 1rem 1.15rem;
+  margin-top: 1rem;
+}
+.text-compare-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+}
+.text-compare-row:last-child { margin-bottom: 0; }
+.text-compare-label { font-size: 0.72rem; color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; }
+.text-compare-body {
+  font-size: 0.92rem;
+  color: var(--text);
+  background: var(--bg3);
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  word-break: break-word;
+}
+
+/* Feature Table */
+.table-wrap { overflow-x: auto; margin-top: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+.feature-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.feature-table th {
+  background: var(--bg);
+  color: var(--text3);
+  font-weight: 600;
+  text-align: left;
+  padding: 0.6rem 0.85rem;
+  text-transform: uppercase;
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+}
+.feature-table td {
+  padding: 0.5rem 0.85rem;
+  border-top: 1px solid var(--border);
+  color: var(--text2);
+}
+.feature-table tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+/* ═══════════════════════════════════════════════════════════
+   PRESETS & SAMPLES
+═══════════════════════════════════════════════════════════ */
+.sample-list { display: flex; flex-direction: column; gap: 0.55rem; }
+.sample-pill {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.7rem 1rem;
+  cursor: pointer;
+  transition: all var(--transition);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+}
+.sample-pill:hover {
+  border-color: var(--accent);
+  background: rgba(79, 124, 255, 0.08);
+  transform: translateX(2px);
+}
+.sample-lang-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(79, 124, 255, 0.18);
+  color: var(--accent);
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.sample-text { font-size: 0.9rem; color: var(--text); line-height: 1.5; }
+.sample-meaning { font-size: 0.76rem; color: var(--text3); margin-top: 3px; font-style: italic; }
+
+/* ═══════════════════════════════════════════════════════════
+   ALERTS & NOTICES
+═══════════════════════════════════════════════════════════ */
+.alert {
+  border-radius: var(--radius-sm);
+  padding: 0.85rem 1.15rem;
+  font-size: 0.86rem;
+  margin-bottom: 1.1rem;
+  border-left: 4px solid;
+}
+.alert-error { background: rgba(239, 68, 68, 0.1); border-color: var(--negative); color: #fca5a5; }
+.alert-success { background: rgba(16, 185, 129, 0.1); border-color: var(--positive); color: #6ee7b7; }
+.alert-info { background: rgba(79, 124, 255, 0.1); border-color: var(--accent); color: #93c5fd; }
+
+/* ═══════════════════════════════════════════════════════════
+   MODEL STATS & LANGUAGE CARDS
+═══════════════════════════════════════════════════════════ */
+.stat-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  text-align: center;
+}
+.stat-num {
+  font-size: 2.7rem;
+  font-weight: 800;
+  font-family: 'JetBrains Mono', monospace;
+  background: linear-gradient(135deg, var(--accent), var(--accent3));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  line-height: 1.1;
+}
+.stat-label { font-size: 0.78rem; color: var(--text3); margin-top: 0.5rem; text-transform: uppercase; letter-spacing: 0.06em; }
+
+.lang-acc-list { display: flex; flex-direction: column; gap: 0.65rem; margin-top: 1rem; }
+.lang-acc-row { display: flex; align-items: center; gap: 0.85rem; }
+.lang-acc-name { width: 95px; font-size: 0.84rem; color: var(--text2); font-weight: 500; }
+.lang-acc-track { flex: 1; height: 10px; background: var(--bg); border-radius: 5px; overflow: hidden; }
+.lang-acc-fill { height: 100%; border-radius: 5px; background: linear-gradient(90deg, var(--accent), var(--accent3)); }
+.lang-acc-pct { width: 50px; font-size: 0.82rem; font-family: 'JetBrains Mono', monospace; color: var(--text2); text-align: right; }
+
+pre.report-pre {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 1.1rem 1.3rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  color: var(--text2);
+  overflow-x: auto;
+  line-height: 1.6;
+}
+
+/* Language Cards */
+.lang-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  transition: all var(--transition);
+  position: relative;
+  overflow: hidden;
+}
+.lang-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+}
+.lang-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.lang-flag { font-size: 0.72rem; font-weight: 700; color: var(--accent3); text-transform: uppercase; letter-spacing: 0.08em; }
+.lang-name { font-size: 1.35rem; font-weight: 800; margin: 0.35rem 0 0.1rem; }
+.lang-script { font-size: 0.84rem; color: var(--text2); }
+.lang-region { font-size: 0.78rem; color: var(--text3); margin-top: 4px; }
+.lang-speakers {
+  display: inline-block;
+  margin-top: 0.75rem;
+  background: rgba(0, 212, 170, 0.12);
+  color: var(--accent3);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 12px;
+}
+.lang-sample {
+  margin-top: 1rem;
+  padding: 0.85rem;
+  background: var(--bg3);
+  border-radius: var(--radius-sm);
+  font-size: 0.94rem;
+  line-height: 1.5;
+  border-left: 3px solid var(--accent);
+}
+.lang-sample-meaning { font-size: 0.78rem; color: var(--text3); margin-top: 4px; font-style: italic; }
+
+.support-row { margin-top: 0.95rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.support-item { display: flex; align-items: flex-start; gap: 0.55rem; font-size: 0.76rem; color: var(--text3); }
+.support-item .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; margin-top: 5px; }
+.dot-green { background: var(--accent3); }
+.dot-orange { background: var(--amber); }
+.dot-grey { background: var(--text3); }
+
+/* Footer */
+footer {
+  background: var(--bg2);
+  border-top: 1px solid var(--border);
+  text-align: center;
+  padding: 1.5rem 2rem;
+  font-size: 0.8rem;
+  color: var(--text3);
+}
+
+/* Helpers */
+.flex { display: flex; }
+.items-center { align-items: center; }
+.justify-between { justify-content: space-between; }
+.gap-1 { gap: 0.5rem; }
+.gap-2 { gap: 1rem; }
+.flex-wrap { flex-wrap: wrap; }
+.mt-1 { margin-top: 0.5rem; }
+.mt-2 { margin-top: 1rem; }
+.mt-3 { margin-top: 1.5rem; }
+.mb-1 { margin-bottom: 0.5rem; }
+.mb-2 { margin-bottom: 1rem; }
+.text-sm { font-size: 0.84rem; }
+.text-xs { font-size: 0.74rem; }
+.text-muted { color: var(--text3); }
+.font-mono { font-family: 'JetBrains Mono', monospace; }
+.hidden { display: none !important; }
+
+/* ═══════════════════════════════════════════════════════════
+   SAMPLE AUDIO LIBRARY
+═══════════════════════════════════════════════════════════ */
+.sample-audio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 1.15rem;
+  margin-top: 1rem;
+}
+.sample-audio-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  transition: var(--transition);
+}
+.sample-audio-card:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+.sample-audio-card.unavailable {
+  background: rgba(16, 22, 38, 0.55);
+  border-style: dashed;
+  border-color: var(--border);
+}
+.sample-audio-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.sample-audio-title {
+  font-weight: 700;
+  font-size: 0.96rem;
+  color: var(--text);
+}
+.sample-audio-transcript {
+  font-size: 0.9rem;
+  padding: 0.45rem 0.75rem;
+  background: var(--bg3);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--accent);
+}
+.sample-audio-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  color: var(--text2);
+}
+.sample-audio-card audio {
+  width: 100%;
+  height: 38px;
+  border-radius: var(--radius-sm);
+  outline: none;
+}
+.sample-audio-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════
+     HEADER
+═══════════════════════════════════════════════════════════ -->
+<header>
+  <div class="header-inner">
+    <div class="logo">
+      <div class="logo-icon">🌐</div>
+      <div>
+        <div>Multilingual Regional Sentiment Analysis</div>
+        <div class="logo-sub">7 Low-Resource Indian Languages · Hybrid AI Research Prototype</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <div class="status-pill">
+        <span id="health-dot"></span>
+        <span id="health-label">Connecting…</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ═══════════════════════════════════════════════════════════
+     NAVIGATION TABS
+═══════════════════════════════════════════════════════════ -->
+<nav>
+  <div class="nav-inner">
+    <button class="tab-btn active" onclick="showTab('text')" id="tab-text">
+      ✍️ Text Analysis
+    </button>
+    <button class="tab-btn" onclick="showTab('audio')" id="tab-audio">
+      🎙️ Audio Analysis
+    </button>
+    <button class="tab-btn" onclick="showTab('hybrid')" id="tab-hybrid">
+      🔀 Hybrid Multimodal Analysis
+    </button>
+    <button class="tab-btn" onclick="showTab('metrics')" id="tab-metrics">
+      📊 Model Performance
+    </button>
+    <button class="tab-btn" onclick="showTab('languages')" id="tab-languages">
+      🗺️ Languages Catalog
+    </button>
+    <button class="tab-btn" onclick="showTab('demo')" id="tab-demo">
+      ⚡ Live Demo
+    </button>
+  </div>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════
+     MAIN CONTENT
+═══════════════════════════════════════════════════════════ -->
+<main>
+
+<!-- ══════════════ TAB 1: TEXT ANALYSIS ══════════════ -->
+<section class="tab-panel active" id="panel-text">
+  <div class="section-header">
+    <div class="section-title">✍️ Regional-Language Text Sentiment Analysis</div>
+    <div class="section-desc">Classify regional Indian language statements into primary 3-class sentiment (Positive, Negative, Neutral) and fine-grained 5-emotion representations using the hybrid ensemble pipeline.</div>
+  </div>
+
+  <div class="grid-2">
+    <!-- Left Input Column -->
+    <div class="card">
+      <div class="card-title">Input Configuration <span>· Text Modality</span></div>
+
+      <div class="form-group">
+        <label class="form-label" for="text-lang-select">Language Selection</label>
+        <select id="text-lang-select" class="custom-select">
+          <option value="auto">🌐 Auto-Detect Language (Recommended)</option>
+          <option value="tcy">Tulu (tcy · Kannada script)</option>
+          <option value="as">Assamese (as · Bengali-Assamese script)</option>
+          <option value="kok">Konkani (kok · Devanagari script)</option>
+          <option value="sat">Santali (sat · Ol Chiki script)</option>
+          <option value="brx">Bodo (brx · Devanagari script)</option>
+          <option value="bho">Bhojpuri (bho · Devanagari script)</option>
+          <option value="doi">Dogri (doi · Devanagari script)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="text-input">Regional Text Statement</label>
+        <textarea id="text-input" rows="6" class="indic-text"
+          placeholder="Enter text in any of the 7 supported languages (Tulu, Assamese, Konkani, Santali, Bodo, Bhojpuri, Dogri)...&#10;&#10;Example: ದಾನೆ ಮಾರ್ರೆ ಮಸ್ತ್ ಎಡ್ಡೆ ಉಂಡು ಈ ಸಿನಿಮಾ!"
+          oninput="updateCharCounter(); onTextInputManual()"></textarea>
+        <div class="char-counter"><span id="char-count">0</span> characters</div>
+        <!-- FIX-04: Advisory note for non-Indic input -->
+        <div id="indic-hint" class="hidden" style="font-size:12px;color:var(--amber);margin-top:6px;">
+          &#9888;&#65039; This model is optimised for Indic-script regional languages. English text may produce low-confidence or unexpected results.
+        </div>
+      </div>
+
+      <div class="flex gap-1 mt-2 flex-wrap">
+        <button class="btn btn-primary" onclick="analyzeText()" id="analyze-btn">
+          <span id="analyze-btn-inner">🔍 Analyze Sentiment</span>
+        </button>
+        <button class="btn btn-secondary btn-sm" onclick="clearText()">✕ Clear</button>
+      </div>
+
+      <div id="text-error" class="alert alert-error mt-2 hidden"></div>
+
+      <!-- Sample Sentences -->
+      <div class="mt-3">
+        <div class="card-title mb-1">Interactive Sample Sentences <span>· Click to load</span></div>
+        <div class="sample-list" id="sample-list"></div>
+      </div>
+    </div>
+
+    <!-- Right Results Column -->
+    <div>
+      <div class="result-box" id="text-result">
+        <div class="card-title">Primary Sentiment Prediction <span>· Normalized 3-Class Alignment</span></div>
+        
+        <div class="sentiment-hero">
+          <div class="sentiment-emoji" id="res-emoji">😊</div>
+          <div>
+            <div class="sentiment-label" id="res-label">positive</div>
+            <div class="sentiment-sub" id="res-conf">Confidence: 85.3%</div>
+          </div>
+        </div>
+
+        <div class="card-title mb-1">Primary 3-Class Sentiment Probabilities</div>
+        <div class="prob-bar-list mb-2" id="sentiment-prob-bars"></div>
+
+        <div class="card-title mb-1 mt-2">Secondary 5-Emotion Breakdown</div>
+        <div class="prob-bar-list" id="prob-bars"></div>
+
+        <div class="text-compare-card">
+          <div class="text-compare-row">
+            <span class="text-compare-label">Original Input Statement</span>
+            <div class="text-compare-body indic-text" id="res-orig-text">—</div>
+          </div>
+          <div class="text-compare-row">
+            <span class="text-compare-label">Backend Normalized Text (Preprocessed)</span>
+            <div class="text-compare-body indic-text" id="res-norm-text">—</div>
+          </div>
+        </div>
+
+        <div class="card-title mt-2 mb-1">Linguistic & System Metadata</div>
+        <div class="meta-grid" id="meta-grid"></div>
+      </div>
+
+      <div class="card" id="text-placeholder" style="text-align:center;padding:3.5rem 2rem;color:var(--text3)">
+        <div style="font-size:3.2rem;margin-bottom:1rem">✍️</div>
+        <div style="font-size:1.05rem;font-weight:600;color:var(--text2)">Waiting for Text Input</div>
+        <div style="font-size:0.86rem;margin-top:0.5rem">Select a language (or Auto-Detect), enter a regional-language sentence, and click <strong style="color:var(--accent)">Analyze Sentiment</strong>.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ TAB 2: AUDIO ANALYSIS ══════════════ -->
+<section class="tab-panel" id="panel-audio">
+  <div class="section-header">
+    <div class="section-title">🎙️ Speech & Acoustic Feature Analysis</div>
+    <div class="section-desc">Upload regional audio recordings (.wav, .flac, .ogg) to inspect signal validity, generate dynamic Web Audio waveforms, and extract openSMILE eGeMAPSv02 acoustic markers.</div>
+  </div>
+
+  <div class="grid-2">
+    <!-- Left Audio Upload Column -->
+    <div>
+      <div class="card mb-2">
+        <div class="card-title">Upload Audio Recording <span>· WAV, FLAC, OGG</span></div>
+        <div class="drop-zone" id="drop-zone">
+          <input type="file" id="audio-file" accept=".wav,.flac,.ogg" onchange="handleAudioSelect(event)"/>
+          <div class="drop-icon">🎵</div>
+          <div style="font-weight:600;color:var(--text)">Drag & drop regional audio recording here</div>
+          <div class="drop-hint">Supports WAV, FLAC, OGG · Max 50MB · Converted to 16kHz Mono</div>
+        </div>
+
+        <div id="audio-preview-wrap" class="hidden mt-2">
+          <div class="card-title">Native Audio Player & Waveform</div>
+          <audio id="audio-preview" controls></audio>
+          
+          <div class="waveform-container">
+            <div class="waveform-header">
+              <span>Dynamic Waveform Amplitude</span>
+              <span id="waveform-status">Decoded via Web Audio API</span>
+            </div>
+            <canvas id="audio-waveform-canvas" class="waveform-canvas"></canvas>
+          </div>
+
+          <div id="audio-file-info" class="text-sm text-muted mt-1 font-mono"></div>
+        </div>
+
+        <div class="flex gap-1 mt-2">
+          <button class="btn btn-primary" onclick="analyzeAudio()" id="audio-btn" disabled>
+            <span id="audio-btn-inner">🎙️ Extract Acoustic Features</span>
+          </button>
+          <button class="btn btn-secondary btn-sm" onclick="clearAudio()">✕ Clear</button>
+        </div>
+        <div id="audio-error" class="alert alert-error mt-2 hidden"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Acoustic Pipeline Overview</div>
+        <div class="text-sm text-muted" style="line-height:1.75">
+          <p>Audio is preprocessed using <code>scipy.signal</code> and standardized to <strong>16,000 Hz 16-bit mono PCM</strong> with pre-emphasis filtering (α = 0.97).</p>
+          <p class="mt-1">Acoustic representation uses <strong>openSMILE (eGeMAPSv02 feature set, 88 features)</strong>:</p>
+          <ul style="padding-left:1.2rem;margin-top:0.4rem;display:flex;flex-direction:column;gap:0.25rem">
+            <li>Fundamental frequency (F0 pitch trajectory & jitter)</li>
+            <li>Energy & loudness (shimmer, RMS amplitude)</li>
+            <li>Spectral balance (alpha ratio, Hammarberg index)</li>
+            <li>Cepstral dynamics (MFCC 1–4, spectral flux)</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Audio Results Column -->
+    <div>
+      <div class="result-box" id="audio-result">
+        <div class="card-title">Audio Feature Extraction Result</div>
+        
+        <div class="sentiment-hero">
+          <div class="sentiment-emoji" id="audio-res-emoji">🎵</div>
+          <div>
+            <div class="sentiment-label" id="audio-res-label">neutral</div>
+            <div class="sentiment-sub" id="audio-res-conf">Acoustic Heuristic Baseline</div>
+          </div>
+        </div>
+
+        <div class="card-title mb-1">Acoustic Baseline Probabilities</div>
+        <div class="prob-bar-list" id="audio-prob-bars"></div>
+
+        <div class="card-title mt-2 mb-1">Signal Inspection & Quality</div>
+        <div class="meta-grid" id="audio-meta-grid"></div>
+
+        <div class="card-title mt-2 mb-1">Extracted Acoustic Markers (Top 12)</div>
+        <div class="table-wrap">
+          <table class="feature-table" id="feature-table">
+            <thead><tr><th>Feature Identifier</th><th>Extracted Value</th></tr></thead>
+            <tbody id="feature-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" id="audio-placeholder" style="text-align:center;padding:3.5rem 2rem;color:var(--text3)">
+        <div style="font-size:3.2rem;margin-bottom:1rem">🎙️</div>
+        <div style="font-size:1.05rem;font-weight:600;color:var(--text2)">No Audio File Selected</div>
+        <div style="font-size:0.86rem;margin-top:0.5rem">Upload a WAV, FLAC, or OGG file on the left to inspect waveforms and extract acoustic descriptors.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sample Audio Library Section -->
+  <div class="card mt-2" id="sample-audio-library-card">
+    <div class="flex justify-between items-center flex-wrap gap-1 mb-1">
+      <div class="card-title" style="margin-bottom:0">
+        🎧 Sample Audio Library <span>· Genuine Open Corpora</span>
+      </div>
+      <span class="badge-pill badge-active" id="sample-lib-badge">10 Verified Recordings · 5 Languages</span>
+    </div>
+
+    <p class="text-sm text-muted" style="line-height: 1.6; margin-bottom: 0.85rem;">
+      Explore and test the acoustic feature extractor using genuine, public-domain regional speech recordings from verified open corpora (Lingua Libre / Wikimedia Commons). All samples are standardized to <strong>16,000 Hz 16-bit mono PCM WAV</strong>.
+    </p>
+
+    <!-- Research Guard Notice -->
+    <div style="background: rgba(79, 124, 255, 0.08); border-left: 3px solid var(--accent); padding: 0.75rem 1rem; border-radius: var(--radius-sm); font-size: 0.82rem; margin-bottom: 1.25rem;">
+      <strong style="color:var(--text)">🔬 Research Integrity Notice:</strong>
+      These recordings are authentic open-license speech references for acoustic inspection and user testing. They carry <em>no verified sentiment labels</em> and are strictly kept separate from training/evaluation data.
+    </div>
+
+    <!-- Sample Audio Cards Grid -->
+    <div class="sample-audio-grid" id="sample-audio-grid">
+      <div style="color:var(--text3); font-size:0.9rem;">Loading sample audio library...</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ TAB 3: HYBRID MULTIMODAL ANALYSIS ══════════════ -->
+<section class="tab-panel" id="panel-hybrid">
+  <div class="section-header">
+    <div class="section-title">🔀 Hybrid Multimodal Analysis Dashboard</div>
+    <div class="section-desc">Simultaneous evaluation of regional text embeddings and acoustic speech features through early and gated fusion architectures. Real-time diagnosis of cross-modal alignment and missing-modality handling.</div>
+  </div>
+
+  <!-- Research & Cross-Lingual Notice -->
+  <div class="research-alert">
+    <div class="research-alert-title">
+      <span>ℹ️</span> Cross-Lingual Multimodal Fusion Status
+    </div>
+    <div>
+      <strong>Gated &amp; Early Multimodal Fusion checkpoints are active</strong>, trained on the open <code>MELD_audio</code> speech+text corpus (2,557 pairs; 64.9% dev accuracy) combining 768-d XLM-RoBERTa text embeddings and 88-d openSMILE acoustic features. <em>Note:</em> Acoustic fusion weights reflect cross-lingual MELD transfer rather than native Tulu/Bodo/Santali speech recordings; single-modality inputs withhold fused output.
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <!-- Left Input Column: Text + Audio + Fusion Config -->
+    <div class="card">
+      <div class="card-title">Multimodal Inputs <span>· Text & Speech</span></div>
+
+      <!-- Text Section -->
+      <div class="form-group">
+        <label class="form-label" for="hybrid-text-input">1. Regional-Language Text Statement</label>
+        <textarea id="hybrid-text-input" rows="4" class="indic-text"
+          placeholder="Enter regional language text statement (optional if audio is uploaded)...&#10;Example: ದಾನೆ ಮಾರ್ರೆ ಮಸ್ತ್ ಎಡ್ಡೆ ಉಂಡು ಈ ಸಿನಿಮಾ!"></textarea>
+      </div>
+
+      <!-- Language & Fusion Config -->
+      <div class="grid-2" style="gap:1rem;margin-bottom:1.2rem">
+        <div>
+          <label class="form-label" for="hybrid-lang-select">Language Hint</label>
+          <select id="hybrid-lang-select" class="custom-select">
+            <option value="auto">🌐 Auto-Detect</option>
+            <option value="tcy">Tulu (tcy)</option>
+            <option value="as">Assamese (as)</option>
+            <option value="kok">Konkani (kok)</option>
+            <option value="sat">Santali (sat)</option>
+            <option value="brx">Bodo (brx)</option>
+            <option value="bho">Bhojpuri (bho)</option>
+            <option value="doi">Dogri (doi)</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="hybrid-strategy-select">Fusion Mechanism</label>
+          <select id="hybrid-strategy-select" class="custom-select">
+            <option value="gated">Gated Multimodal Fusion (Learnable Gate)</option>
+            <option value="early">Early Fusion (Concatenation [h_t; h_a])</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Audio Section -->
+      <div class="form-group">
+        <label class="form-label">2. Regional Audio Recording (Optional if text is provided)</label>
+        <div class="drop-zone" id="hybrid-drop-zone" style="padding:1.6rem 1rem">
+          <input type="file" id="hybrid-audio-file" accept=".wav,.flac,.ogg" onchange="handleHybridAudioSelect(event)"/>
+          <div class="drop-icon" style="font-size:1.8rem">🎤</div>
+          <div style="font-size:0.88rem;font-weight:600;color:var(--text)">Drop audio file here or click to browse</div>
+          <div class="drop-hint">WAV, FLAC, OGG (Max 50MB)</div>
+        </div>
+
+        <div id="hybrid-audio-preview-wrap" class="hidden mt-2">
+          <audio id="hybrid-audio-preview" controls></audio>
+          <div class="waveform-container">
+            <div class="waveform-header">
+              <span>Audio Signal Waveform</span>
+              <span id="hybrid-waveform-status">Decoded via Web Audio API</span>
+            </div>
+            <canvas id="hybrid-waveform-canvas" class="waveform-canvas"></canvas>
+          </div>
+          <div id="hybrid-audio-info" class="text-sm text-muted mt-1 font-mono"></div>
+        </div>
+      </div>
+
+      <!-- Preset Loaders -->
+      <div class="mt-2 mb-2">
+        <div class="card-title mb-1">Quick Presets <span>· Test Configurations</span></div>
+        <div class="flex gap-1 flex-wrap">
+          <button class="btn btn-secondary btn-sm" onclick="loadHybridPreset('tulu_text')">📝 Tulu Text Only</button>
+          <button class="btn btn-secondary btn-sm" onclick="loadHybridPreset('bhojpuri_text')">📝 Bhojpuri Text Only</button>
+          <button class="btn btn-secondary btn-sm" onclick="loadHybridPreset('assamese_text')">📝 Assamese Text Only</button>
+        </div>
+      </div>
+
+      <div class="flex gap-1 mt-3">
+        <button class="btn btn-primary" onclick="analyzeHybrid()" id="hybrid-btn">
+          <span id="hybrid-btn-inner">🔀 Execute Hybrid Analysis</span>
+        </button>
+        <button class="btn btn-secondary btn-sm" onclick="clearHybrid()">✕ Reset</button>
+      </div>
+
+      <div id="hybrid-error" class="alert alert-error mt-2 hidden"></div>
+    </div>
+
+    <!-- Right Results Column -->
+    <div>
+      <div class="result-box" id="hybrid-result">
+        <div class="card-title">Multimodal Integration Status <span>· Module 3 Pipeline</span></div>
+
+        <!-- Fusion Architecture State -->
+        <div class="fusion-status-card">
+          <div class="fusion-status-row">
+            <div>
+              <div style="font-size:0.75rem;color:var(--text3);text-transform:uppercase;letter-spacing:0.05em">Fusion Pipeline Status</div>
+              <div style="font-size:1.15rem;font-weight:700;color:#fff;margin-top:2px" id="hybrid-status-val">UNAVAILABLE_UNTRAINED_MODEL</div>
+            </div>
+            <span class="badge-pill badge-untrained" id="hybrid-status-badge">⚠️ Untrained Checkpoint</span>
+          </div>
+
+          <div style="font-size:0.86rem;color:var(--text2);margin-top:0.75rem;line-height:1.6" id="hybrid-diagnostic-msg">
+            Multimodal feature fusion is implemented, but a trained fusion model is not yet available. A reliable fused sentiment prediction cannot currently be generated.
+          </div>
+
+          <div class="dim-grid">
+            <div class="dim-card">
+              <div class="dim-title">Text Embedding</div>
+              <div class="dim-val" id="dim-text-val">—</div>
+            </div>
+            <div class="dim-card">
+              <div class="dim-title">Audio Features</div>
+              <div class="dim-val" id="dim-audio-val">—</div>
+            </div>
+            <div class="dim-card">
+              <div class="dim-title">Projection Dim</div>
+              <div class="dim-val" id="dim-proj-val">256d</div>
+            </div>
+            <div class="dim-card">
+              <div class="dim-title">Fusion Dim</div>
+              <div class="dim-val" id="dim-fuse-val">256d</div>
+            </div>
+          </div>
+
+          <div class="dim-grid hidden" id="fusion-diag-grid" style="margin-top:0.75rem">
+            <div class="dim-card">
+              <div class="dim-title">Fused L2 Norm</div>
+              <div class="dim-val" id="diag-norm-val">—</div>
+            </div>
+            <div class="dim-card">
+              <div class="dim-title">Text Gate Mean</div>
+              <div class="dim-val" id="diag-tgate-val">—</div>
+            </div>
+            <div class="dim-card">
+              <div class="dim-title">Audio Gate Mean</div>
+              <div class="dim-val" id="diag-agate-val">—</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fused Multimodal Prediction Card (when trained & both modalities provided) -->
+        <div id="hybrid-fused-card" class="card mb-2 hidden" style="background:var(--bg2);border-color:rgba(34,197,94,0.35)">
+          <div class="card-title">Fused Multimodal Prediction <span id="hybrid-fused-source">· Cross-Lingual MELD</span></div>
+          <div class="flex items-center gap-2 mb-2">
+            <span style="font-size:2.2rem" id="hybrid-fused-emoji">😊</span>
+            <div>
+              <div style="font-size:1.4rem;font-weight:800;text-transform:uppercase" id="hybrid-fused-sent">POSITIVE</div>
+              <div class="text-xs text-muted" id="hybrid-fused-conf">Fused Confidence: —</div>
+            </div>
+          </div>
+          <div class="prob-bar-list mb-1" id="hybrid-fused-prob-bars"></div>
+        </div>
+
+        <!-- Modality Breakdowns -->
+        <div class="card-title mt-2 mb-1">Modality Sub-System Outcomes</div>
+
+        <!-- Text Sub-System -->
+        <div id="hybrid-text-card" class="card mb-2 hidden" style="background:var(--bg2)">
+          <div class="card-title">Verified Text Modality <span>· 3-Class Sentiment</span></div>
+          <div class="flex items-center gap-2 mb-2">
+            <span style="font-size:2rem" id="hybrid-text-emoji">😊</span>
+            <div>
+              <div style="font-size:1.25rem;font-weight:800;text-transform:uppercase" id="hybrid-text-sent">POSITIVE</div>
+              <div class="text-xs text-muted" id="hybrid-text-conf">Confidence: —</div>
+            </div>
+          </div>
+          <div class="prob-bar-list mb-2" id="hybrid-text-prob-bars"></div>
+          <div class="text-xs text-muted" id="hybrid-text-details"></div>
+        </div>
+
+        <!-- Audio Sub-System -->
+        <div id="hybrid-audio-card" class="card mb-2 hidden" style="background:var(--bg2)">
+          <div class="card-title">Extracted Audio Modality <span>· Acoustic Signal</span></div>
+          <div class="meta-grid" id="hybrid-audio-meta"></div>
+          <div class="table-wrap mt-2">
+            <table class="feature-table">
+              <thead><tr><th>Acoustic Marker</th><th>Value</th></tr></thead>
+              <tbody id="hybrid-audio-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="hybrid-placeholder" style="text-align:center;padding:3.5rem 2rem;color:var(--text3)">
+        <div style="font-size:3.2rem;margin-bottom:1rem">🔀</div>
+        <div style="font-size:1.05rem;font-weight:600;color:var(--text2)">Waiting for Multimodal Input</div>
+        <div style="font-size:0.86rem;margin-top:0.5rem">Provide regional text, upload an audio recording, or choose a preset configuration to test fusion behavior.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ TAB 4: MODEL METRICS ══════════════ -->
+<section class="tab-panel" id="panel-metrics">
+  <div class="section-header">
+    <div class="section-title">📊 Model Performance Metrics</div>
+    <div class="section-desc">Empirical evaluation of the trained Hybrid TF-IDF Ensemble on real-time multilingual regional dataset partitions.</div>
+  </div>
+
+  <div id="metrics-loading" class="alert alert-info">Loading model metrics from backend…</div>
+  <div id="metrics-error" class="alert alert-error hidden"></div>
+
+  <div id="metrics-content" class="hidden">
+    <div class="grid-4 mb-2" id="stat-cards"></div>
+
+    <div class="grid-2">
+      <!-- Per-language accuracy -->
+      <div class="card">
+        <div class="card-title">Per-Language Accuracy Breakdown</div>
+        <div class="lang-acc-list" id="lang-acc-list"></div>
+      </div>
+
+      <!-- Model info -->
+      <div class="card">
+        <div class="card-title">Architecture & Feature Specifications</div>
+        <div class="text-sm" style="line-height:1.9;color:var(--text2)">
+          <div class="flex justify-between" style="border-bottom:1px solid var(--border);padding-bottom:0.4rem;margin-bottom:0.4rem">
+            <span class="text-muted">Model Family</span>
+            <span style="color:var(--text);font-weight:600" id="model-type-val">—</span>
+          </div>
+          <div class="flex justify-between" style="border-bottom:1px solid var(--border);padding-bottom:0.4rem;margin-bottom:0.4rem">
+            <span class="text-muted">Training Samples</span>
+            <span style="color:var(--text);font-weight:600" id="train-samples-val">—</span>
+          </div>
+          <div class="flex justify-between" style="border-bottom:1px solid var(--border);padding-bottom:0.4rem;margin-bottom:0.4rem">
+            <span class="text-muted">Validation / Test Samples</span>
+            <span style="color:var(--text);font-weight:600" id="test-samples-val">—</span>
+          </div>
+          <div class="flex justify-between" style="border-bottom:1px solid var(--border);padding-bottom:0.4rem;margin-bottom:0.4rem">
+            <span class="text-muted">Emotion Classes</span>
+            <span style="color:var(--text);font-weight:600" id="classes-val">—</span>
+          </div>
+          <div class="flex justify-between" style="border-bottom:1px solid var(--border);padding-bottom:0.4rem;margin-bottom:0.4rem">
+            <span class="text-muted">5-Emotion Ensemble Accuracy</span>
+            <span style="color:var(--text);font-weight:600" id="five-emo-acc-val">—</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-muted">Feature Pipeline</span>
+            <span style="color:var(--text);font-weight:600;font-size:0.8rem">TF-IDF (1–3w + 2–6c) + XLM-R (768-d)</span>
+          </div>
+        </div>
+
+        <div class="card-title mt-2 mb-1">Ensemble Base Estimators</div>
+        <div style="display:flex;flex-direction:column;gap:0.4rem">
+          <div style="font-size:0.82rem;background:rgba(79, 124, 255, 0.12);padding:5px 10px;border-radius:4px;color:var(--text)">Calibrated Linear Support Vector Classifier (LinearSVC)</div>
+          <div style="font-size:0.82rem;background:rgba(79, 124, 255, 0.12);padding:5px 10px;border-radius:4px;color:var(--text)">Multinomial / Calibrated Logistic Regression + XLM-RoBERTa</div>
+          <div style="font-size:0.82rem;background:rgba(79, 124, 255, 0.12);padding:5px 10px;border-radius:4px;color:var(--text)">Complement Naive Bayes (Class-Imbalance Robust)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Classification Report -->
+    <div class="card mt-2">
+      <div class="card-title">Scikit-Learn Classification Report</div>
+      <pre class="report-pre" id="clf-report">Loading…</pre>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ TAB 5: LANGUAGES CATALOG ══════════════ -->
+<section class="tab-panel" id="panel-languages">
+  <div class="section-header">
+    <div class="section-title">🗺️ Supported Regional Languages Catalog</div>
+    <div class="section-desc">Comprehensive reference for the 7 low-resource Indian languages targeted by this research initiative.</div>
+  </div>
+
+  <div id="lang-loading" class="alert alert-info">Loading language catalog…</div>
+  <div id="lang-error" class="alert alert-error hidden"></div>
+  <div class="grid-3" id="lang-grid" style="display:none"></div>
+</section>
+
+<!-- ══════════════ TAB 6: LIVE DEMO ══════════════ -->
+<section class="tab-panel" id="panel-demo">
+  <div class="section-header">
+    <div class="section-title">⚡ Live Batch Evaluation Demo</div>
+    <div class="section-desc">Execute real-time inference on a curated benchmark of 10 regional-language sentences covering all target languages.</div>
+  </div>
+
+  <div class="flex gap-1 mb-2">
+    <button class="btn btn-primary" onclick="runBatchDemo()" id="demo-btn">
+      <span id="demo-btn-inner">⚡ Run Live Evaluation</span>
+    </button>
+  </div>
+
+  <div id="demo-error" class="alert alert-error hidden"></div>
+  <div id="demo-loading" class="alert alert-info hidden">Running predictions on regional sentence benchmark…</div>
+
+  <div class="card hidden" id="demo-results-card">
+    <div class="card-title">Evaluation Batch Results <span id="demo-total-badge"></span></div>
+    <div id="demo-results-list" style="display:flex;flex-direction:column;gap:0.85rem;margin-top:0.85rem"></div>
+  </div>
+</section>
+
+</main>
+
+<!-- ═══════════════════════════════════════════════════════════
+     FOOTER
+═══════════════════════════════════════════════════════════ -->
+<footer>
+  <strong>Multilingual Regional-Language Sentiment Analysis Using Hybrid AI Models</strong> · Research Prototype<br>
+  Target Languages: Tulu (tcy) · Assamese (as) · Konkani (kok) · Santali (sat) · Bodo (brx) · Bhojpuri (bho) · Dogri (doi)<br>
+  Architectures: TF-IDF Ensemble · XLM-RoBERTa · IndicBERT · openSMILE eGeMAPSv02 · XLS-R Multimodal Fusion
+</footer>
+
+<!-- ═══════════════════════════════════════════════════════════
+     JAVASCRIPT LOGIC
+═══════════════════════════════════════════════════════════ -->
+<script>
+const API = '';
+
+/* Interactive Benchmark Samples */
+const SAMPLES = [
+  { lang:'Tulu',      code:'tcy', text:'ದಾನೆ ಮಾರ್ರೆ ಮಸ್ತ್ ಎಡ್ಡೆ ಉಂಡು ಈ ಸಿನಿಮಾ!', meaning:'This film is very good! (Positive · Joy)' },
+  { lang:'Bhojpuri',  code:'bho', text:'ई सिनेमा एकदम निक बा भाई, देख के बहुते मजा आ गइल!', meaning:'This film is excellent! (Positive · Joy)' },
+  { lang:'Assamese',  code:'as',  text:'এইটো বহুত ভাল লাগিল, খুব সুন্দৰ!', meaning:'I liked this very much! (Positive · Joy)' },
+  { lang:'Konkani',   code:'kok', text:'हें पुस्तक खूब बरें आसा, वाचून व्हड आनंद जालो!', meaning:'This book is very good! (Positive · Joy)' },
+  { lang:'Santali',   code:'sat', text:'ᱱᱚᱣᱟ ᱯᱷᱤᱞᱢ ᱟᱹᱰᱤ ᱵᱷᱟᱹᱜᱤ ᱜᱮᱭᱟ!', meaning:'This film is very good! (Positive · Joy)' },
+  { lang:'Dogri',     code:'doi', text:'ऐ फिल्म मते शैल ऐ, बड़ा आनन्द आया!', meaning:'This film is very good! (Positive · Joy)' },
+  { lang:'Bodo',      code:'brx', text:'नोंथाङा मोजां लागोन!', meaning:'This is very good! (Positive · Joy)' },
+  { lang:'Tulu',      code:'tcy', text:'ಎಂಕ್ ಈ ಮೂವಿ ಒಂತೆಲಾ ಇಷ್ಟ ಆಯಿಜಿ, ಬಾರಿ ಬೇಜಾರ್ ಆಂಡ್.', meaning:'I did not like this movie at all. (Negative · Sadness)' },
+  { lang:'Bhojpuri',  code:'bho', text:'काहे दिमाग खराब करs तारs? एकदम गुस्सा आ रहल बा!', meaning:'Why are you annoying me? I am very angry! (Negative · Anger)' },
+  { lang:'Assamese',  code:'as',  text:'ৰাতি অন্ধাৰত থাকিলে বৰ ভয় লাগে।', meaning:'Being in the dark at night is scary. (Negative · Fear)' },
+];
+
+/* ──────────────────────────────────────────────────────────
+   INIT & EVENT LISTENERS
+────────────────────────────────────────────────────────── */
+document.addEventListener('DOMContentLoaded', () => {
+  checkHealth();
+  buildSampleList();
+  setupAudioDropZone('drop-zone', 'audio-file', handleAudioFileSelection);
+  setupAudioDropZone('hybrid-drop-zone', 'hybrid-audio-file', handleHybridAudioFileSelection);
+  loadAudioSamples();
+});
+
+/* ──────────────────────────────────────────────────────────
+   HEALTH CHECK
+────────────────────────────────────────────────────────── */
+async function checkHealth() {
+  const dot = document.getElementById('health-dot');
+  const label = document.getElementById('health-label');
+  try {
+    const r = await fetch(`${API}/api/health`);
+    const d = await r.json();
+    if (d.status === 'ok') {
+      dot.className = 'ok';
+      label.textContent = d.model_loaded ? 'Backend Online (Model Ready)' : 'Backend Online (No Model)';
+    } else {
+      dot.className = 'err';
+      label.textContent = 'API Degraded';
+    }
+  } catch(e) {
+    dot.className = 'err';
+    label.textContent = 'Backend Offline';
+  }
+}
+
+/* ──────────────────────────────────────────────────────────
+   TAB SWITCHING
+────────────────────────────────────────────────────────── */
+function showTab(name) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  const btn = document.getElementById(`tab-${name}`);
+  const panel = document.getElementById(`panel-${name}`);
+  if (btn && panel) {
+    btn.classList.add('active');
+    panel.classList.add('active');
+  }
+  if (name === 'audio') loadAudioSamples();
+  if (name === 'metrics') loadMetrics();
+  if (name === 'languages') loadLanguages();
+}
+
+/* ──────────────────────────────────────────────────────────
+   SAMPLES & CHAR COUNTER
+────────────────────────────────────────────────────────── */
+function buildSampleList() {
+  const list = document.getElementById('sample-list');
+  if (!list) return;
+  list.innerHTML = SAMPLES.map((s, i) => `
+    <div class="sample-pill" onclick="loadSample(${i})">
+      <span class="sample-lang-badge">${s.lang}</span>
+      <div>
+        <div class="sample-text indic-text">${s.text}</div>
+        <div class="sample-meaning">${s.meaning}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function loadSample(i) {
+  const s = SAMPLES[i];
+  document.getElementById('text-input').value = s.text;
+  const sel = document.getElementById('text-lang-select');
+  if (sel) { sel.value = s.code; sel.dataset.loadedBySample = '1'; }
+  updateCharCounter();
+  // Hide Indic hint when loading a sample (sample is always Indic)
+  const hint = document.getElementById('indic-hint');
+  if (hint) hint.classList.add('hidden');
+}
+
+function updateCharCounter() {
+  const v = document.getElementById('text-input').value;
+  document.getElementById('char-count').textContent = v.length;
+}
+
+// FIX-01: Reset language selector to auto when user manually types (after loadSample set it)
+function onTextInputManual() {
+  const sel = document.getElementById('text-lang-select');
+  const hint = document.getElementById('indic-hint');
+  if (sel && sel.dataset.loadedBySample === '1') {
+    sel.value = 'auto';
+    sel.dataset.loadedBySample = '0';
+  }
+  // FIX-04: Show Indic-script hint for likely-Latin input
+  if (hint) {
+    const v = document.getElementById('text-input').value;
+    const hasIndic = /[\u0900-\u097F\u0980-\u09FF\u0C80-\u0CFF\u1C50-\u1C7F]/.test(v);
+    hint.classList.toggle('hidden', hasIndic || v.length === 0);
+  }
+}
+
+function clearText() {
+  document.getElementById('text-input').value = '';
+  updateCharCounter();
+  document.getElementById('text-result').classList.remove('show');
+  document.getElementById('text-placeholder').classList.remove('hidden');
+  document.getElementById('text-error').classList.add('hidden');
+}
+
+/* ──────────────────────────────────────────────────────────
+   TEXT SENTIMENT ANALYSIS
+────────────────────────────────────────────────────────── */
+async function analyzeText() {
+  const text = document.getElementById('text-input').value.trim();
+  if (!text) return;
+
+  const btn = document.getElementById('analyze-btn');
+  const inner = document.getElementById('analyze-btn-inner');
+  const errEl = document.getElementById('text-error');
+  const langSel = document.getElementById('text-lang-select').value;
+  errEl.classList.add('hidden');
+
+  btn.disabled = true;
+  inner.innerHTML = '<span class="spinner"></span> Analyzing…';
+
+  try {
+    const r = await fetch(`${API}/api/predict/text`, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, language: langSel })
+    }); // FIX-02
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || `HTTP ${r.status}`);
+    renderTextResult(d, text, langSel);
+  } catch(e) {
+    errEl.textContent = `Prediction Error: ${e.message}`;
+    errEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    inner.textContent = '🔍 Analyze Sentiment';
+  }
+}
+
+function renderTextResult(d, origText, userSelectedLang) {
+  document.getElementById('text-placeholder').classList.add('hidden');
+  const box = document.getElementById('text-result');
+  box.classList.add('show');
+
+  const sent = d.sentiment || 'neutral';
+  const emo = d.emotion || 'neutral';
+
+  document.getElementById('res-emoji').textContent = d.sentiment_emoji || emojiForSentiment(sent);
+  document.getElementById('res-label').textContent = sent.toUpperCase();
+  document.getElementById('res-label').className = `sentiment-label sent-${sent}`;
+  document.getElementById('res-conf').textContent = `Normalized Confidence: ${d.sentiment_confidence_pct || (+(d.sentiment_confidence||0)*100).toFixed(1)+'%'}`;
+
+  // 3-Class Sentiment Bars
+  if (d.sentiment_probabilities) {
+    renderProbBars('sentiment-prob-bars', d.sentiment_probabilities, true);
+  }
+
+  // 5-Emotion Bars
+  renderProbBars('prob-bars', d.probabilities || {}, false);
+
+  // Text Comparison
+  document.getElementById('res-orig-text').textContent = origText || '—';
+  document.getElementById('res-norm-text').textContent = d.processed_text || origText || '—';
+
+  // System & Linguistic Metadata
+  const langDisplay = d.language_detected ? `${d.language_detected.toUpperCase()} (${(d.language_confidence*100).toFixed(0)}%)` : '—';
+  const userLangDisplay = userSelectedLang && userSelectedLang !== 'auto' ? userSelectedLang.toUpperCase() : 'Auto-Detect';
+  const meta = [
+    { k: 'Detected Language', v: langDisplay },
+    { k: 'Selected Language', v: userLangDisplay },
+    { k: 'Script Identified', v: d.language_script || '—' },
+    { k: 'Code-Mixed Status', v: d.is_code_mixed ? '⚠️ Yes' : 'No (Monolingual)' },
+    { k: 'Detected Negations', v: (d.negations_detected && d.negations_detected.length) ? d.negations_detected.join(', ') : 'None' },
+    { k: 'Detected Emojis', v: (d.emojis_detected && d.emojis_detected.length) ? d.emojis_detected.join(' ') : 'None' },
+    { k: 'Fine-Grained Emotion', v: `${emo.toUpperCase()} (${d.confidence_pct || '—'})` },
+    { k: 'Model Architecture', v: 'Hybrid TF-IDF Ensemble' },
+  ];
+  document.getElementById('meta-grid').innerHTML = meta.map(m =>
+    `<div class="meta-item"><div class="meta-key">${m.k}</div><div class="meta-val">${m.v}</div></div>`
+  ).join('');
+}
+
+/* ──────────────────────────────────────────────────────────
+   PROBABILITY BARS RENDERING
+────────────────────────────────────────────────────────── */
+function renderProbBars(containerId, probs, isSentiment) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  const sorted = Object.entries(probs).sort((a,b)=>b[1]-a[1]);
+  container.innerHTML = sorted.map(([label, val]) => {
+    const pct = (val * 100).toFixed(1);
+    const fillClass = isSentiment ? `fill-${label.toLowerCase()}` : `fill-${label.toLowerCase()}`;
+    return `
+      <div class="prob-row">
+        <div class="prob-label">${label}</div>
+        <div class="prob-track">
+          <div class="prob-fill ${fillClass}" style="width:${pct}%"></div>
+        </div>
+        <div class="prob-pct">${pct}%</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function emojiForSentiment(s) {
+  const m = { positive:'😊', negative:'😢', neutral:'😐' };
+  return m[s] || '😐';
+}
+
+function emojiForEmotion(e) {
+  const m = { joy:'😊', sadness:'😢', anger:'😡', fear:'😨', neutral:'😐' };
+  return m[e] || '🤔';
+}
+
+/* ──────────────────────────────────────────────────────────
+   DYNAMIC WEB AUDIO API WAVEFORM VISUALIZATION
+────────────────────────────────────────────────────────── */
+async function renderWaveformFromAudioFile(file, canvasId, statusId) {
+  const canvas = document.getElementById(canvasId);
+  const statusEl = document.getElementById(statusId);
+  if (!canvas) return;
+
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = (rect.width || 500) * dpr;
+  canvas.height = (rect.height || 80) * dpr;
+  ctx.scale(dpr, dpr);
+
+  const w = rect.width || 500;
+  const h = rect.height || 80;
+
+  // Background clear
+  ctx.fillStyle = '#060911';
+  ctx.fillRect(0, 0, w, h);
+
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtxClass) throw new Error("Web Audio not supported");
+    const audioCtx = new AudioCtxClass();
+    const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+    const rawData = audioBuffer.getChannelData(0);
+
+    const numBars = Math.floor(w / 3.5);
+    const step = Math.ceil(rawData.length / numBars);
+    const amp = h / 2;
+
+    const gradient = ctx.createLinearGradient(0, 0, 0, h);
+    gradient.addColorStop(0, '#8257e6');
+    gradient.addColorStop(0.5, '#4f7cff');
+    gradient.addColorStop(1, '#00d4aa');
+    ctx.fillStyle = gradient;
+
+    for (let i = 0; i < numBars; i++) {
+      let min = 1.0;
+      let max = -1.0;
+      for (let j = 0; j < step; j++) {
+        const datum = rawData[(i * step) + j];
+        if (datum < min) min = datum;
+        if (datum > max) max = datum;
+      }
+      if (min > max) { min = 0; max = 0; }
+      const barHeight = Math.max(3, (max - min) * amp * 0.95);
+      const y = (h - barHeight) / 2;
+      ctx.fillRect(i * 3.5, y, 2.2, barHeight);
+    }
+    if (statusEl) statusEl.textContent = `${audioBuffer.duration.toFixed(2)}s · ${audioBuffer.sampleRate}Hz · ${audioBuffer.numberOfChannels}ch`;
+  } catch(e) {
+    ctx.fillStyle = '#64748b';
+    ctx.font = '12px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Waveform preview unavailable (' + e.message + ')', w / 2, h / 2 + 4);
+    if (statusEl) statusEl.textContent = 'Native preview active';
+  }
+}
+
+/* ──────────────────────────────────────────────────────────
+   AUDIO ANALYSIS TAB
+────────────────────────────────────────────────────────── */
+let currentAudioFile = null;
+
+function setupAudioDropZone(dzId, inputId, callback) {
+  const dz = document.getElementById(dzId);
+  const input = document.getElementById(inputId);
+  if (!dz || !input) return;
+
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+  dz.addEventListener('drop', e => {
+    e.preventDefault();
+    dz.classList.remove('drag-over');
+    const f = e.dataTransfer.files[0];
+    if (f) callback(f);
+  });
+}
+
+function handleAudioSelect(e) {
+  const f = e.target.files[0];
+  if (f) handleAudioFileSelection(f);
+}
+
+function handleAudioFileSelection(f) {
+  currentAudioFile = f;
+  const url = URL.createObjectURL(f);
+  const audioEl = document.getElementById('audio-preview');
+  audioEl.src = url;
+  document.getElementById('audio-preview-wrap').classList.remove('hidden');
+  document.getElementById('audio-file-info').textContent =
+    `${f.name} · ${(f.size / 1024).toFixed(1)} KB · ${f.type || 'audio'}`;
+  document.getElementById('audio-btn').disabled = false;
+
+  renderWaveformFromAudioFile(f, 'audio-waveform-canvas', 'waveform-status');
+}
+
+function clearAudio() {
+  currentAudioFile = null;
+  document.getElementById('audio-file').value = '';
+  document.getElementById('audio-preview-wrap').classList.add('hidden');
+  document.getElementById('audio-btn').disabled = true;
+  document.getElementById('audio-result').classList.remove('show');
+  document.getElementById('audio-placeholder').classList.remove('hidden');
+  document.getElementById('audio-error').classList.add('hidden');
+}
+
+async function analyzeAudio() {
+  if (!currentAudioFile) return;
+  const btn = document.getElementById('audio-btn');
+  const inner = document.getElementById('audio-btn-inner');
+  const errEl = document.getElementById('audio-error');
+  errEl.classList.add('hidden');
+
+  btn.disabled = true;
+  inner.innerHTML = '<span class="spinner"></span> Extracting Features…';
+
+  try {
+    const form = new FormData();
+    form.append('file', currentAudioFile);
+    const r = await fetch(`${API}/api/predict/audio`, { method: 'POST', body: form });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || `HTTP ${r.status}`);
+    renderAudioResult(d);
+  } catch(e) {
+    errEl.textContent = `Acoustic Processing Error: ${e.message}`;
+    errEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    inner.textContent = '🎙️ Extract Acoustic Features';
+  }
+}
+
+function renderAudioResult(d) {
+  document.getElementById('audio-placeholder').classList.add('hidden');
+  const box = document.getElementById('audio-result');
+  box.classList.add('show');
+
+  const emo = d.emotion || 'neutral';
+  document.getElementById('audio-res-emoji').textContent = d.emotion_emoji || emojiForEmotion(emo);
+  document.getElementById('audio-res-label').textContent = emo.toUpperCase();
+  document.getElementById('audio-res-conf').textContent = `Heuristic Confidence: ${d.confidence_pct || '—'}`;
+
+  renderProbBars('audio-prob-bars', d.probabilities || {}, false);
+
+  const meta = [
+    { k: 'Duration', v: d.duration_seconds !== undefined ? `${d.duration_seconds} sec` : '—' },
+    { k: 'Sample Rate', v: d.sample_rate ? `${d.sample_rate} Hz` : '—' },
+    { k: 'Extractor', v: d.extractor || 'openSMILE' },
+    { k: 'Feature Set', v: d.feature_set || 'eGeMAPSv02' },
+    { k: 'Features Count', v: d.num_features_extracted ?? '88' },
+    { k: 'Acoustic Model', v: 'Acoustic Rule Heuristic' },
+  ];
+  document.getElementById('audio-meta-grid').innerHTML = meta.map(m =>
+    `<div class="meta-item"><div class="meta-key">${m.k}</div><div class="meta-val">${m.v}</div></div>`
+  ).join('');
+
+  // Feature table
+  const tbody = document.getElementById('feature-tbody');
+  const feats = d.acoustic_features || {};
+  const entries = Object.entries(feats);
+  if (entries.length) {
+    tbody.innerHTML = entries.slice(0, 15).map(([k,v]) =>
+      `<tr><td class="font-mono text-xs">${k}</td><td class="font-mono">${typeof v === 'number' ? v.toFixed(4) : v}</td></tr>`
+    ).join('');
+  } else {
+    tbody.innerHTML = '<tr><td colspan="2" style="color:var(--text3)">No features available</td></tr>';
+  }
+}
+
+/* ──────────────────────────────────────────────────────────
+   HYBRID MULTIMODAL ANALYSIS TAB
+────────────────────────────────────────────────────────── */
+let currentHybridAudioFile = null;
+
+function handleHybridAudioSelect(e) {
+  const f = e.target.files[0];
+  if (f) handleHybridAudioFileSelection(f);
+}
+
+function handleHybridAudioFileSelection(f) {
+  currentHybridAudioFile = f;
+  const url = URL.createObjectURL(f);
+  const audioEl = document.getElementById('hybrid-audio-preview');
+  audioEl.src = url;
+  document.getElementById('hybrid-audio-preview-wrap').classList.remove('hidden');
+  document.getElementById('hybrid-audio-info').textContent =
+    `${f.name} · ${(f.size / 1024).toFixed(1)} KB · ${f.type || 'audio'}`;
+
+  renderWaveformFromAudioFile(f, 'hybrid-waveform-canvas', 'hybrid-waveform-status');
+}
+
+function clearHybrid() {
+  currentHybridAudioFile = null;
+  document.getElementById('hybrid-text-input').value = '';
+  document.getElementById('hybrid-audio-file').value = '';
+  document.getElementById('hybrid-audio-preview-wrap').classList.add('hidden');
+  document.getElementById('hybrid-result').classList.remove('show');
+  document.getElementById('hybrid-placeholder').classList.remove('hidden');
+  document.getElementById('hybrid-error').classList.add('hidden');
+}
+
+function loadHybridPreset(key) {
+  if (key === 'tulu_text') {
+    document.getElementById('hybrid-text-input').value = 'ದಾನೆ ಮಾರ್ರೆ ಮಸ್ತ್ ಎಡ್ಡೆ ಉಂಡು ಈ ಸಿನಿಮಾ!';
+    document.getElementById('hybrid-lang-select').value = 'tcy';
+  } else if (key === 'bhojpuri_text') {
+    document.getElementById('hybrid-text-input').value = 'ई सिनेमा एकदम निक बा भाई, देख के बहुते मजा आ गइल!';
+    document.getElementById('hybrid-lang-select').value = 'bho';
+  } else if (key === 'assamese_text') {
+    document.getElementById('hybrid-text-input').value = 'এইটো বহুত ভাল লাগিল, খুব সুন্দৰ!';
+    document.getElementById('hybrid-lang-select').value = 'as';
+  }
+}
+
+async function analyzeHybrid() {
+  const textVal = document.getElementById('hybrid-text-input').value.trim();
+  const langVal = document.getElementById('hybrid-lang-select').value;
+  const stratVal = document.getElementById('hybrid-strategy-select').value;
+  const errEl = document.getElementById('hybrid-error');
+  const btn = document.getElementById('hybrid-btn');
+  const inner = document.getElementById('hybrid-btn-inner');
+  errEl.classList.add('hidden');
+
+  if (!textVal && !currentHybridAudioFile) {
+    errEl.textContent = 'Please provide at least one input modality (text statement or audio recording).';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  btn.disabled = true;
+  inner.innerHTML = '<span class="spinner"></span> Fusing Modalities…';
+
+  try {
+    const formData = new FormData();
+    if (textVal) formData.append('text', textVal);
+    if (currentHybridAudioFile) formData.append('file', currentHybridAudioFile);
+    formData.append('language', langVal);
+    formData.append('fusion_strategy', stratVal);
+
+    const r = await fetch(`${API}/api/predict/hybrid`, { method: 'POST', body: formData });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || `HTTP ${r.status}`);
+    renderHybridResult(d);
+  } catch(e) {
+    errEl.textContent = `Hybrid Analysis Error: ${e.message}`;
+    errEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    inner.textContent = '🔀 Execute Hybrid Analysis';
+  }
+}
+
+function renderHybridResult(d) {
+  document.getElementById('hybrid-placeholder').classList.add('hidden');
+  const box = document.getElementById('hybrid-result');
+  box.classList.add('show');
+
+  // Architecture Status
+  document.getElementById('hybrid-status-val').textContent = (d.fusion_status || 'unavailable_untrained_model').toUpperCase();
+  document.getElementById('hybrid-diagnostic-msg').textContent = d.message || 'Multimodal feature fusion is implemented, but a trained fusion model is not yet available.';
+
+  // Dimension Cards
+  const dims = d.feature_dimensions || {};
+  document.getElementById('dim-text-val').textContent = dims.text_dimension ? `${dims.text_dimension}d` : 'Offline';
+  document.getElementById('dim-audio-val').textContent = dims.audio_dimension ? `${dims.audio_dimension}d` : 'None';
+  document.getElementById('dim-proj-val').textContent = dims.projection_dimension ? `${dims.projection_dimension}d` : '256d';
+  document.getElementById('dim-fuse-val').textContent = dims.fusion_dimension ? `${dims.fusion_dimension}d` : '256d';
+
+  const diagGrid = document.getElementById('fusion-diag-grid');
+  const badgeEl = document.getElementById('hybrid-status-badge');
+  const fusedCard = document.getElementById('hybrid-fused-card');
+
+  if (d.fusion_diagnostics) {
+    diagGrid.classList.remove('hidden');
+    document.getElementById('diag-norm-val').textContent = d.fusion_diagnostics.fused_vector_norm ?? '—';
+    document.getElementById('diag-tgate-val').textContent = d.fusion_diagnostics.gate_text_weight_mean !== null && d.fusion_diagnostics.gate_text_weight_mean !== undefined
+      ? (d.fusion_diagnostics.gate_text_weight_mean * 100).toFixed(1) + '%' : 'Concat';
+    document.getElementById('diag-agate-val').textContent = d.fusion_diagnostics.gate_audio_weight_mean !== null && d.fusion_diagnostics.gate_audio_weight_mean !== undefined
+      ? (d.fusion_diagnostics.gate_audio_weight_mean * 100).toFixed(1) + '%' : 'Concat';
+  } else {
+    diagGrid.classList.add('hidden');
+  }
+
+  if (d.fusion_status === 'trained' && d.predicted_sentiment) {
+    badgeEl.textContent = '✓ Trained Fusion Model';
+    badgeEl.className = 'badge-pill badge-trained';
+    badgeEl.style.background = 'rgba(34, 197, 94, 0.16)';
+    badgeEl.style.color = '#4ade80';
+    badgeEl.style.borderColor = 'rgba(34, 197, 94, 0.45)';
+    fusedCard.classList.remove('hidden');
+    const fs = d.predicted_sentiment.toLowerCase();
+    document.getElementById('hybrid-fused-emoji').textContent = emojiForSentiment(fs);
+    document.getElementById('hybrid-fused-sent').textContent = fs.toUpperCase();
+    document.getElementById('hybrid-fused-sent').className = `sentiment-label sent-${fs}`;
+    const fp = d.sentiment_probabilities || {};
+    const fConf = fp[fs] !== undefined ? `${(fp[fs] * 100).toFixed(1)}%` : '—';
+    document.getElementById('hybrid-fused-conf').textContent = `Fused Confidence: ${fConf} · Strategy: ${(d.fusion_strategy || 'gated').toUpperCase()}`;
+    document.getElementById('hybrid-fused-source').textContent = d.fusion_training_source ? `· ${d.fusion_training_source}` : '· Trained Checkpoint';
+    if (d.sentiment_probabilities) {
+      renderProbBars('hybrid-fused-prob-bars', d.sentiment_probabilities, true);
+    }
+  } else {
+    fusedCard.classList.add('hidden');
+    badgeEl.className = 'badge-pill badge-untrained';
+    badgeEl.style.background = '';
+    badgeEl.style.color = '';
+    badgeEl.style.borderColor = '';
+    badgeEl.textContent = d.fusion_diagnostics ? '✓ Features Fused (Head Untrained)' : '⚠️ Modality Incomplete';
+  }
+
+  // Sub-System: Text
+  const textCard = document.getElementById('hybrid-text-card');
+  if (d.text_prediction) {
+    textCard.classList.remove('hidden');
+    const tp = d.text_prediction;
+    const sent = tp.sentiment || 'neutral';
+    document.getElementById('hybrid-text-emoji').textContent = tp.sentiment_emoji || emojiForSentiment(sent);
+    document.getElementById('hybrid-text-sent').textContent = sent.toUpperCase();
+    document.getElementById('hybrid-text-sent').className = `sentiment-label sent-${sent}`;
+    document.getElementById('hybrid-text-conf').textContent = `Normalized Confidence: ${tp.sentiment_confidence_pct || '—'}`;
+
+    if (tp.sentiment_probabilities) {
+      renderProbBars('hybrid-text-prob-bars', tp.sentiment_probabilities, true);
+    }
+    document.getElementById('hybrid-text-details').textContent =
+      `Language: ${tp.language_detected || '—'} · Script: ${tp.language_script || '—'} · Code-Mixed: ${tp.is_code_mixed ? 'Yes' : 'No'}`;
+  } else {
+    textCard.classList.add('hidden');
+  }
+
+  // Sub-System: Audio
+  const audioCard = document.getElementById('hybrid-audio-card');
+  if (d.audio_analysis) {
+    audioCard.classList.remove('hidden');
+    const aa = d.audio_analysis;
+    const meta = [
+      { k: 'Duration', v: `${aa.duration_seconds || '—'}s` },
+      { k: 'Sample Rate', v: `${aa.sample_rate || '—'} Hz` },
+      { k: 'Representation', v: aa.representation_type || '—' },
+      { k: 'Signal Valid', v: aa.audio_quality && aa.audio_quality.is_valid ? 'Yes ✓' : 'Degraded' },
+    ];
+    document.getElementById('hybrid-audio-meta').innerHTML = meta.map(m =>
+      `<div class="meta-item"><div class="meta-key">${m.k}</div><div class="meta-val">${m.v}</div></div>`
+    ).join('');
+
+    const tbody = document.getElementById('hybrid-audio-tbody');
+    const feats = aa.acoustic_features_sample || {};
+    tbody.innerHTML = Object.entries(feats).map(([k, v]) =>
+      `<tr><td class="font-mono text-xs">${k}</td><td class="font-mono">${v}</td></tr>`
+    ).join('');
+  } else {
+    audioCard.classList.add('hidden');
+  }
+}
+
+/* ──────────────────────────────────────────────────────────
+   MODEL PERFORMANCE METRICS
+────────────────────────────────────────────────────────── */
+let metricsLoaded = false;
+
+async function loadMetrics() {
+  if (metricsLoaded) return;
+  const loadEl = document.getElementById('metrics-loading');
+  const errEl = document.getElementById('metrics-error');
+  const contentEl = document.getElementById('metrics-content');
+
+  try {
+    const r = await fetch(`${API}/api/model/metrics`);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || `HTTP ${r.status}`);
+
+    loadEl.classList.add('hidden');
+    contentEl.classList.remove('hidden');
+    metricsLoaded = true;
+    renderMetrics(d);
+  } catch(e) {
+    loadEl.classList.add('hidden');
+    errEl.textContent = `Failed to load metrics: ${e.message}`;
+    errEl.classList.remove('hidden');
+  }
+}
+
+function renderMetrics(d) {
+  const primary = d.three_class_metrics || d;
+  const acc = primary.overall_accuracy || primary.accuracy || 0;
+  const f1  = primary.macro_f1 || primary.macro_avg_f1_score || 0;
+  const prec = primary.macro_precision || primary.macro_avg_precision || 0;
+  const rec  = primary.macro_recall || primary.macro_avg_recall || 0;
+
+  document.getElementById('stat-cards').innerHTML = [
+    { label:'Overall Accuracy (3-Class)', val:(acc*100).toFixed(2)+'%' },
+    { label:'Macro F1 Score',   val:f1.toFixed(3) },
+    { label:'Macro Precision',  val:prec.toFixed(3) },
+    { label:'Macro Recall',     val:rec.toFixed(3) },
+  ].map(s => `
+    <div class="stat-card">
+      <div class="stat-num">${s.val}</div>
+      <div class="stat-label">${s.label}</div>
+    </div>
+  `).join('');
+
+  // Per-language accuracy
+  const langAcc = primary.per_language_accuracy || d.per_language_accuracy || {};
+  const accList = document.getElementById('lang-acc-list');
+  if (Object.keys(langAcc).length) {
+    const sorted = Object.entries(langAcc).sort((a,b)=>b[1]-a[1]);
+    accList.innerHTML = sorted.map(([lang, v]) => {
+      const pct = (v * 100).toFixed(1);
+      return `
+        <div class="lang-acc-row">
+          <div class="lang-acc-name">${lang.charAt(0).toUpperCase() + lang.slice(1)}</div>
+          <div class="lang-acc-track">
+            <div class="lang-acc-fill" style="width:${pct}%"></div>
+          </div>
+          <div class="lang-acc-pct">${pct}%</div>
+        </div>
+      `;
+    }).join('');
+  } else {
+    accList.innerHTML = '<div class="text-sm text-muted">No per-language breakdown available.</div>';
+  }
+
+  document.getElementById('model-type-val').textContent = primary.classifier || primary.model_type || 'Hybrid TF-IDF + XLM-R Ensemble';
+  document.getElementById('train-samples-val').textContent = primary.train_samples ?? '—';
+  document.getElementById('test-samples-val').textContent = primary.test_samples ?? '—';
+  const cls = primary.classes || primary.emotion_classes || [];
+  document.getElementById('classes-val').textContent = cls.join(', ') || '—';
+  const fiveAcc = d.overall_accuracy ? (d.overall_accuracy * 100).toFixed(2) + '%' : '—';
+  const fiveEl = document.getElementById('five-emo-acc-val');
+  if (fiveEl) fiveEl.textContent = fiveAcc;
+
+  document.getElementById('clf-report').textContent =
+    primary.classification_report || JSON.stringify(primary, null, 2);
+}
+
+/* ──────────────────────────────────────────────────────────
+   LANGUAGES CATALOG
+────────────────────────────────────────────────────────── */
+let langsLoaded = false;
+
+async function loadLanguages() {
+  if (langsLoaded) return;
+  const loadEl = document.getElementById('lang-loading');
+  const errEl  = document.getElementById('lang-error');
+  const grid   = document.getElementById('lang-grid');
+
+  try {
+    const r = await fetch(`${API}/api/languages`);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || `HTTP ${r.status}`);
+
+    loadEl.classList.add('hidden');
+    grid.style.display = '';
+    langsLoaded = true;
+    renderLanguages(d.languages || {});
+  } catch(e) {
+    loadEl.classList.add('hidden');
+    errEl.textContent = `Failed to load language catalog: ${e.message}`;
+    errEl.classList.remove('hidden');
+  }
+}
+
+function renderLanguages(langs) {
+  const grid = document.getElementById('lang-grid');
+  const supportDot = (level) => {
+    if (!level) return 'dot-grey';
+    const low = level.toLowerCase();
+    if (low.includes('fully') || low.includes('native') || low.includes('supported (')) return 'dot-green';
+    if (low.includes('cross') || low.includes('supported')) return 'dot-orange';
+    return 'dot-grey';
+  };
+
+  grid.innerHTML = Object.entries(langs).map(([key, l]) => `
+    <div class="lang-card">
+      <div class="lang-flag">${l.iso_code || key}</div>
+      <div class="lang-name">${l.name}</div>
+      <div class="lang-script">Script: ${l.script}</div>
+      <div class="lang-region">${l.region}</div>
+      <span class="lang-speakers">${l.speakers_millions}M speakers</span>
+
+      <div class="lang-sample indic-text">
+        <div>${l.sample}</div>
+        <div class="lang-sample-meaning">${l.sample_meaning}</div>
+      </div>
+
+      <div class="support-row mt-1">
+        <div class="text-xs text-muted" style="font-weight:600;margin-bottom:4px">Embedding Models</div>
+        <div class="support-item">
+          <span class="dot ${supportDot(l.xlm_roberta_support)}"></span>
+          <span>XLM-RoBERTa: ${l.xlm_roberta_support || '—'}</span>
+        </div>
+        <div class="support-item">
+          <span class="dot ${supportDot(l.indicbert_support)}"></span>
+          <span>IndicBERT: ${l.indicbert_support || '—'}</span>
+        </div>
+        <div class="support-item">
+          <span class="dot ${supportDot(l.muril_support)}"></span>
+          <span>MuRIL: ${l.muril_support || '—'}</span>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ──────────────────────────────────────────────────────────
+   LIVE BATCH DEMO
+────────────────────────────────────────────────────────── */
+async function runBatchDemo() {
+  const btn = document.getElementById('demo-btn');
+  const inner = document.getElementById('demo-btn-inner');
+  const errEl = document.getElementById('demo-error');
+  const loadEl = document.getElementById('demo-loading');
+  const card = document.getElementById('demo-results-card');
+
+  errEl.classList.add('hidden');
+  card.classList.add('hidden');
+  loadEl.classList.remove('hidden');
+  btn.disabled = true;
+  inner.innerHTML = '<span class="spinner"></span> Running Batch Benchmark…';
+
+  try {
+    const r = await fetch(`${API}/api/predict/batch`);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || `HTTP ${r.status}`);
+    loadEl.classList.add('hidden');
+    card.classList.remove('hidden');
+    renderBatchResults(d);
+  } catch(e) {
+    loadEl.classList.add('hidden');
+    errEl.textContent = `Batch Benchmark Error: ${e.message}`;
+    errEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    inner.textContent = '⚡ Run Live Evaluation';
+  }
+}
+
+function renderBatchResults(d) {
+  const preds = d.predictions || [];
+  document.getElementById('demo-total-badge').textContent = `· ${preds.length} sentences across 7 languages`;
+
+  document.getElementById('demo-results-list').innerHTML = preds.map(p => {
+    const sent = p.sentiment || (p.emotion === 'joy' ? 'positive' : (['sadness','anger','fear'].includes(p.emotion) ? 'negative' : 'neutral'));
+    const emo = p.emotion || 'neutral';
+    const probs = p.probabilities || {};
+    const topProb = Object.entries(probs).sort((a,b)=>b[1]-a[1]).slice(0, 3);
+
+    return `
+      <div class="card" style="padding:1.1rem;background:var(--bg3)">
+        <div class="flex items-center gap-2 mb-1" style="flex-wrap:wrap">
+          <span class="sample-lang-badge">${p.language}</span>
+          <span style="font-size:1.3rem">${p.sentiment_emoji || emojiForSentiment(sent)}</span>
+          <span class="sentiment-label sent-${sent}" style="font-size:0.95rem;font-weight:700">${sent.toUpperCase()} (${emo})</span>
+          <span class="text-xs text-muted" style="margin-left:auto">Confidence: ${(+(p.confidence||0)*100).toFixed(1)}%</span>
+        </div>
+        <div class="indic-text text-sm" style="color:var(--text);margin-bottom:0.6rem;font-weight:500">${p.text}</div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+          ${topProb.map(([l,v])=>`
+            <span style="font-size:0.72rem;background:rgba(79,124,255,0.1);border:1px solid rgba(79,124,255,0.2);padding:2px 8px;border-radius:4px;color:var(--text2)">
+              ${l}: ${(v*100).toFixed(0)}%
+            </span>
+          `).join('')}
+          ${p.language_detected ? `<span class="text-xs text-muted" style="display:flex;align-items:center">detected: ${p.language_detected}</span>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+/* ──────────────────────────────────────────────────────────
+   KEYBOARD SHORTCUT
+────────────────────────────────────────────────────────── */
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    const active = document.querySelector('.tab-panel.active');
+    if (active.id === 'panel-text') analyzeText();
+    if (active.id === 'panel-hybrid') analyzeHybrid();
+  }
+});
+
+/* ──────────────────────────────────────────────────────────
+   SAMPLE AUDIO LIBRARY
+────────────────────────────────────────────────────────── */
+let AUDIO_CATALOG = [];
+
+async function loadAudioSamples() {
+  const grid = document.getElementById('sample-audio-grid');
+  if (!grid || grid.dataset.loaded === 'true') return;
+  
+  try {
+    const r = await fetch(`${API}/api/audio/samples`);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const d = await r.json();
+    AUDIO_CATALOG = d.samples || [];
+    renderAudioSamplesGrid(AUDIO_CATALOG);
+    grid.dataset.loaded = 'true';
+    const badge = document.getElementById('sample-lib-badge');
+    if (badge) badge.textContent = `${d.total_audio_samples || 10} Verified Recordings · ${d.languages_with_samples || 5} Languages`;
+  } catch(e) {
+    console.error('Failed to load sample audio catalog:', e);
+    grid.innerHTML = `<div class="alert alert-error">Failed to load audio sample library: ${e.message}</div>`;
+  }
+}
+
+function renderAudioSamplesGrid(samples) {
+  const grid = document.getElementById('sample-audio-grid');
+  if (!grid) return;
+  
+  grid.innerHTML = samples.map(s => {
+    if (s.status === 'unavailable') {
+      return `
+        <div class="sample-audio-card unavailable">
+          <div class="sample-audio-header">
+            <span class="sample-audio-title">🇮🇳 ${s.language_name}</span>
+            <span class="badge-pill badge-untrained">Sample Unavailable</span>
+          </div>
+          <div style="font-size:0.83rem;color:var(--text3);line-height:1.5;margin:0.4rem 0;">
+            ⚠️ ${s.note || 'No legally accessible speech recordings currently available for this language.'}
+          </div>
+          <div class="sample-audio-meta">
+            <div><span class="text-muted">Source:</span> ${s.source}</div>
+            <div><span class="text-muted">License:</span> ${s.license}</div>
+          </div>
+          <div class="sample-audio-actions">
+            <button class="btn btn-secondary btn-sm" disabled style="opacity:0.45;cursor:not-allowed;">Sample Unavailable</button>
+          </div>
+        </div>
+      `;
+    }
+
+    const shortLic = s.license.includes('CC0') ? 'CC0 1.0' : (s.license.includes('CC BY-SA') ? 'CC BY-SA 4.0' : 'CC BY 4.0');
+
+    return `
+      <div class="sample-audio-card" id="card-${s.id}">
+        <div class="sample-audio-header">
+          <span class="sample-audio-title">🇮🇳 ${s.language_name}</span>
+          <span class="badge-pill badge-active">Genuine Speech</span>
+        </div>
+        <div class="sample-audio-transcript indic-text">
+          <strong>${s.transcript || '—'}</strong>
+          <span class="text-muted" style="font-size:0.8rem;margin-left:0.4rem;">(${s.meaning || ''})</span>
+        </div>
+        <audio controls preload="none" src="${s.file_url}"></audio>
+        <div class="sample-audio-meta font-mono">
+          <div><span class="text-muted">Duration:</span> ${s.duration_formatted || s.duration_seconds + 's'}</div>
+          <div><span class="text-muted">Format:</span> 16kHz Mono</div>
+          <div><span class="text-muted">Speaker:</span> ${s.speaker || 'Native'}</div>
+          <div><span class="text-muted">License:</span> <a href="${s.source_url || '#'}" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:underline;">${shortLic}</a></div>
+        </div>
+        <div class="sample-audio-actions">
+          <button class="btn btn-primary btn-sm" id="btn-use-audio-${s.id}" onclick="useSampleForAudio('${s.id}')">🎙️ Use for Audio Analysis</button>
+          <button class="btn btn-secondary btn-sm" id="btn-use-hybrid-${s.id}" onclick="useSampleForHybrid('${s.id}')">🔀 Use in Hybrid</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function useSampleForAudio(sampleId) {
+  const sample = AUDIO_CATALOG.find(s => s.id === sampleId);
+  if (!sample || sample.status !== 'available') return;
+  
+  showTab('audio');
+  const btn = document.getElementById(`btn-use-audio-${sampleId}`);
+  const oldText = btn ? btn.textContent : '';
+  if (btn) btn.textContent = '⏳ Loading…';
+  
+  try {
+    const resp = await fetch(sample.file_url);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const blob = await resp.blob();
+    const file = new File([blob], sample.filename, { type: 'audio/wav' });
+    handleAudioFileSelection(file);
+    
+    const previewWrap = document.getElementById('audio-preview-wrap');
+    if (previewWrap) {
+      previewWrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  } catch(err) {
+    console.error('Failed to load sample for audio:', err);
+    alert('Failed to load sample audio: ' + err.message);
+  } finally {
+    if (btn) btn.textContent = oldText;
+  }
+}
+
+async function useSampleForHybrid(sampleId) {
+  const sample = AUDIO_CATALOG.find(s => s.id === sampleId);
+  if (!sample || sample.status !== 'available') return;
+  
+  showTab('hybrid');
+  const btn = document.getElementById(`btn-use-hybrid-${sampleId}`);
+  const oldText = btn ? btn.textContent : '';
+  if (btn) btn.textContent = '⏳ Loading…';
+  
+  try {
+    const resp = await fetch(sample.file_url);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const blob = await resp.blob();
+    const file = new File([blob], sample.filename, { type: 'audio/wav' });
+    handleHybridAudioFileSelection(file);
+    
+    const txtInput = document.getElementById('hybrid-text-input');
+    if (txtInput && !txtInput.value.trim() && sample.transcript) {
+      txtInput.value = sample.transcript;
+    }
+    
+    const langSel = document.getElementById('hybrid-lang-select');
+    if (langSel && sample.language) {
+      for (let opt of langSel.options) {
+        if (opt.value === sample.language || opt.text.toLowerCase().includes(sample.language)) {
+          langSel.value = opt.value;
+          break;
+        }
+      }
+    }
+    
+    const previewWrap = document.getElementById('hybrid-audio-preview-wrap');
+    if (previewWrap) {
+      previewWrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  } catch(err) {
+    console.error('Failed to load sample into hybrid:', err);
+    alert('Failed to load sample into hybrid analysis: ' + err.message);
+  } finally {
+    if (btn) btn.textContent = oldText;
+  }
+}
+
+</script>
+</body>
+</html>

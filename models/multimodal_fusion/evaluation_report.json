@@ -1,0 +1,26 @@
+{
+  "dataset": "ajyy/MELD_audio (Cross-Lingual Speech+Text Sentiment Corpus: test->train, dev->eval)",
+  "note": "Trained genuinely on real conversational speech (openSMILE eGeMAPSv02 88-d) + transcript embeddings (XLM-RoBERTa 768-d) from MELD. Note that MELD is an English speech corpus used for cross-lingual prosody + multilingual XLM-R fusion.",
+  "strategies": {
+    "gated": {
+      "strategy": "gated",
+      "checkpoint_path": "models\\multimodal_fusion\\fusion_gated.pt",
+      "train_samples": 2557,
+      "eval_samples": 1088,
+      "best_epoch": 8,
+      "accuracy": 0.6489,
+      "macro_f1": 0.6182,
+      "classification_report": "              precision    recall  f1-score   support\n\n    positive     0.6145    0.4762    0.5366       231\n    negative     0.6550    0.5164    0.5775       397\n     neutral     0.6560    0.8500    0.7405       460\n\n    accuracy                         0.6489      1088\n   macro avg     0.6418    0.6142    0.6182      1088\nweighted avg     0.6468    0.6489    0.6377      1088\n"
+    },
+    "early": {
+      "strategy": "early",
+      "checkpoint_path": "models\\multimodal_fusion\\fusion_early.pt",
+      "train_samples": 2557,
+      "eval_samples": 1088,
+      "best_epoch": 9,
+      "accuracy": 0.6443,
+      "macro_f1": 0.6058,
+      "classification_report": "              precision    recall  f1-score   support\n\n    positive     0.6786    0.4113    0.5121       231\n    negative     0.6589    0.5013    0.5694       397\n     neutral     0.6300    0.8848    0.7360       460\n\n    accuracy                         0.6443      1088\n   macro avg     0.6558    0.5991    0.6058      1088\nweighted avg     0.6509    0.6443    0.6277      1088\n"
+    }
+  }
+}
