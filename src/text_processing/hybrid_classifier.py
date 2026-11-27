@@ -266,6 +266,7 @@ class HybridSentimentClassifier:
         val_languages: Optional[List[str]] = None,
         train_embeddings: Optional[np.ndarray] = None,
         val_embeddings: Optional[np.ndarray] = None,
+        sample_weight: Optional[np.ndarray] = None,
     ) -> TrainingMetrics:
         """Trains the hybrid classifier and evaluates on validation data."""
         if len(train_texts) < 6:
@@ -275,7 +276,10 @@ class HybridSentimentClassifier:
         min_class_count = int(counts.min()) if not counts.empty else 1
         self.pipeline = self._build_pipeline(min_class_count=min_class_count)
         logger.info(f"Training HybridSentimentClassifier ensemble on {len(train_texts)} samples across {len(counts)} classes...")
-        self.pipeline.fit(train_texts, train_labels)
+        if sample_weight is not None:
+            self.pipeline.fit(train_texts, train_labels, classifier__sample_weight=sample_weight)
+        else:
+            self.pipeline.fit(train_texts, train_labels)
 
         if self.use_transformer_embeddings:
             tr_embs = (
@@ -289,7 +293,7 @@ class HybridSentimentClassifier:
                 max_iter=1000,
                 class_weight=self.emb_class_weight,
                 random_state=42,
-            ).fit(self.emb_scaler.transform(tr_embs), train_labels)
+            ).fit(self.emb_scaler.transform(tr_embs), train_labels, sample_weight=sample_weight)
         else:
             self.emb_scaler = None
             self.emb_clf = None

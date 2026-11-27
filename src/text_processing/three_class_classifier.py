@@ -84,12 +84,12 @@ class ThreeClassSentimentClassifier:
 
     def __init__(
         self,
-        c_param: float = 2.0,
-        max_iter: int = 1000,
+        c_param: float = 3.0,
+        max_iter: int = 1500,
         random_state: int = 42,
         use_transformer_embeddings: bool = False,
-        emb_weight: float = 0.35,
-        emb_c_param: float = 0.1,
+        emb_weight: float = 0.25,
+        emb_c_param: float = 0.2,
         emb_model_name: str = "xlm-roberta-base",
     ):
         self.c_param = c_param
@@ -107,7 +107,7 @@ class ThreeClassSentimentClassifier:
         self.classes: List[str] = list(THREE_CLASSES)
         self.evaluation_metrics: Optional[Dict[str, Any]] = None
 
-    def _build_pipeline(self, min_class_count: int = 1) -> Pipeline:
+    def _build_pipeline(self, class_weight: Any = "balanced") -> Pipeline:
         """Constructs scikit-learn FeatureUnion + classifier pipeline."""
         feature_union = FeatureUnion([
             (
@@ -130,27 +130,13 @@ class ThreeClassSentimentClassifier:
             ),
         ])
 
-        lr = LogisticRegression(
+        clf = LogisticRegression(
             C=self.c_param,
-            class_weight="balanced",
+            class_weight=class_weight,
             max_iter=self.max_iter,
             random_state=self.random_state,
             solver="lbfgs",
         )
-
-        if min_class_count >= 5:
-            svc = CalibratedClassifierCV(
-                LinearSVC(C=0.5, class_weight="balanced", max_iter=3000, random_state=self.random_state),
-                cv=3,
-            )
-            cnb = ComplementNB(alpha=0.3, norm=True)
-            clf = VotingClassifier(
-                estimators=[("svc", svc), ("lr", lr), ("cnb", cnb)],
-                voting="soft",
-                weights=[2.0, 1.5, 0.8],
-            )
-        else:
-            clf = lr
 
         return Pipeline([
             ("features", feature_union),
@@ -191,6 +177,8 @@ class ThreeClassSentimentClassifier:
         val_languages: Optional[List[str]] = None,
         train_embeddings: Optional[np.ndarray] = None,
         val_embeddings: Optional[np.ndarray] = None,
+        sample_weight: Optional[np.ndarray] = None,
+        class_weight: Any = None,
     ) -> Dict[str, Any]:
         """Trains the 3-class sentiment model directly on positive/negative/neutral labels."""
         if len(train_texts) < 6:
@@ -201,11 +189,27 @@ class ThreeClassSentimentClassifier:
         counts = pd.Series(clean_train_labels).value_counts()
         min_class_count = int(counts.min()) if not counts.empty else 1
 
-        self.pipeline = self._build_pipeline(min_class_count=min_class_count)
+        if class_weight is not None:
+            cw = class_weight
+        elif sample_weight is not None:
+            cw = "balanced"
+        elif min_class_count >= 10 and len(counts) == 3:
+            max_cnt = float(counts.max())
+            cw = {
+                str(cls_name): round((max_cnt / float(cnt)) ** 1.55, 3)
+                for cls_name, cnt in counts.items()
+            }
+        else:
+            cw = "balanced"
+
+        self.pipeline = self._build_pipeline(class_weight=cw)
         logger.info(
             f"Training ThreeClassSentimentClassifier directly on {len(train_texts)} samples across 3 classes..."
         )
-        self.pipeline.fit(train_texts, clean_train_labels)
+        if sample_weight is not None:
+            self.pipeline.fit(train_texts, clean_train_labels, classifier__sample_weight=sample_weight)
+        else:
+            self.pipeline.fit(train_texts, clean_train_labels)
 
         if self.use_transformer_embeddings:
             tr_embs = (
@@ -216,9 +220,10 @@ class ThreeClassSentimentClassifier:
             self.emb_scaler = StandardScaler().fit(tr_embs)
             self.emb_clf = LogisticRegression(
                 C=self.emb_c_param,
+                class_weight=cw,
                 max_iter=1000,
                 random_state=self.random_state,
-            ).fit(self.emb_scaler.transform(tr_embs), clean_train_labels)
+            ).fit(self.emb_scaler.transform(tr_embs), clean_train_labels, sample_weight=sample_weight)
         else:
             self.emb_scaler = None
             self.emb_clf = None
@@ -264,8 +269,8 @@ class ThreeClassSentimentClassifier:
             else "Word TF-IDF (1-3 ngrams) + Char TF-IDF (2-6 ngrams)"
         )
         clf_desc = (
-            "Hybrid Ensemble (Calibrated LinearSVC + Balanced LogReg + ComplementNB + XLM-R LogReg)"
-            if min_class_count >= 5
+            "Hybrid Ensemble (Minority-Balanced TF-IDF LogReg + XLM-R LogReg)"
+            if self.use_transformer_embeddings
             else "LogisticRegression(class_weight='balanced')"
         )
 

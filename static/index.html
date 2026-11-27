@@ -1041,19 +1041,42 @@ footer {
 <section class="tab-panel" id="panel-audio">
   <div class="section-header">
     <div class="section-title">🎙️ Speech & Acoustic Feature Analysis</div>
-    <div class="section-desc">Upload regional audio recordings (.wav, .flac, .ogg) to inspect signal validity, generate dynamic Web Audio waveforms, and extract openSMILE eGeMAPSv02 acoustic markers.</div>
+    <div class="section-desc">Record live voice via microphone or upload regional audio recordings (.wav, .flac, .ogg) to inspect waveforms, extract 88-d openSMILE eGeMAPSv02 features, and predict 3-class sentiment &amp; 5 emotions.</div>
   </div>
 
   <div class="grid-2">
-    <!-- Left Audio Upload Column -->
+    <!-- Left Audio Input Column -->
     <div>
       <div class="card mb-2">
-        <div class="card-title">Upload Audio Recording <span>· WAV, FLAC, OGG</span></div>
+        <div class="card-title">Voice Input (Record or Upload) <span>· Mic WAV &amp; Audio File</span></div>
+
+        <!-- Live Microphone Recorder -->
+        <div style="background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:1rem;margin-bottom:1rem;">
+          <div class="flex items-center justify-between flex-wrap gap-1">
+            <div>
+              <div style="font-weight:600;font-size:0.92rem;color:var(--text)">🎙️ Record Live Voice</div>
+              <div class="text-xs text-muted">Captures clean 16kHz Mono PCM WAV directly from your microphone</div>
+            </div>
+            <div class="flex items-center gap-1">
+              <span id="audio-rec-timer" class="font-mono text-xs hidden" style="color:#f87171;font-weight:700;">● REC 00:00</span>
+              <button type="button" class="btn btn-primary btn-sm" id="audio-rec-btn" onclick="toggleMicRecording('audio')">🎙️ Start Recording</button>
+            </div>
+          </div>
+          <div id="audio-live-rec-wrap" class="waveform-container hidden" style="margin-top:0.75rem;">
+            <div class="waveform-header">
+              <span>Live Microphone Input</span>
+              <span id="audio-rec-status" style="color:#f87171;">Listening…</span>
+            </div>
+            <canvas id="audio-live-canvas" class="waveform-canvas"></canvas>
+          </div>
+        </div>
+
+        <!-- Upload Drop Zone -->
         <div class="drop-zone" id="drop-zone">
           <input type="file" id="audio-file" accept=".wav,.flac,.ogg" onchange="handleAudioSelect(event)"/>
-          <div class="drop-icon">🎵</div>
-          <div style="font-weight:600;color:var(--text)">Drag & drop regional audio recording here</div>
-          <div class="drop-hint">Supports WAV, FLAC, OGG · Max 50MB · Converted to 16kHz Mono</div>
+          <div class="drop-icon">📁</div>
+          <div style="font-weight:600;color:var(--text)">Upload Voice / Drag &amp; drop audio file here</div>
+          <div class="drop-hint">Supports WAV, FLAC, OGG · Max 50MB · Standardized to 16kHz Mono</div>
         </div>
 
         <div id="audio-preview-wrap" class="hidden mt-2">
@@ -1098,17 +1121,20 @@ footer {
     <!-- Right Audio Results Column -->
     <div>
       <div class="result-box" id="audio-result">
-        <div class="card-title">Audio Feature Extraction Result</div>
+        <div class="card-title">Primary Audio Sentiment Prediction <span>· Normalized 3-Class Alignment</span></div>
         
         <div class="sentiment-hero">
           <div class="sentiment-emoji" id="audio-res-emoji">🎵</div>
           <div>
             <div class="sentiment-label" id="audio-res-label">neutral</div>
-            <div class="sentiment-sub" id="audio-res-conf">Acoustic Heuristic Baseline</div>
+            <div class="sentiment-sub" id="audio-res-conf">Confidence: —</div>
           </div>
         </div>
 
-        <div class="card-title mb-1">Acoustic Baseline Probabilities</div>
+        <div class="card-title mb-1">Primary 3-Class Sentiment Probabilities</div>
+        <div class="prob-bar-list mb-2" id="audio-sentiment-prob-bars"></div>
+
+        <div class="card-title mb-1 mt-2">Secondary 5-Emotion Breakdown</div>
         <div class="prob-bar-list" id="audio-prob-bars"></div>
 
         <div class="card-title mt-2 mb-1">Signal Inspection & Quality</div>
@@ -1212,11 +1238,28 @@ footer {
 
       <!-- Audio Section -->
       <div class="form-group">
-        <label class="form-label">2. Regional Audio Recording (Optional if text is provided)</label>
-        <div class="drop-zone" id="hybrid-drop-zone" style="padding:1.6rem 1rem">
+        <label class="form-label">2. Regional Voice Input — Record or Upload (Optional if text is provided)</label>
+        <div style="background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:0.85rem;margin-bottom:0.75rem;">
+          <div class="flex items-center justify-between flex-wrap gap-1">
+            <span style="font-size:0.86rem;font-weight:600;color:var(--text)">🎙️ Record Voice for Fusion</span>
+            <div class="flex items-center gap-1">
+              <span id="hybrid-rec-timer" class="font-mono text-xs hidden" style="color:#f87171;font-weight:700;">● REC 00:00</span>
+              <button type="button" class="btn btn-primary btn-sm" id="hybrid-rec-btn" onclick="toggleMicRecording('hybrid')">🎙️ Record Voice</button>
+            </div>
+          </div>
+          <div id="hybrid-live-rec-wrap" class="waveform-container hidden" style="margin-top:0.6rem;">
+            <div class="waveform-header">
+              <span>Live Microphone Input</span>
+              <span id="hybrid-rec-status" style="color:#f87171;">Listening…</span>
+            </div>
+            <canvas id="hybrid-live-canvas" class="waveform-canvas"></canvas>
+          </div>
+        </div>
+
+        <div class="drop-zone" id="hybrid-drop-zone" style="padding:1.4rem 1rem">
           <input type="file" id="hybrid-audio-file" accept=".wav,.flac,.ogg" onchange="handleHybridAudioSelect(event)"/>
-          <div class="drop-icon" style="font-size:1.8rem">🎤</div>
-          <div style="font-size:0.88rem;font-weight:600;color:var(--text)">Drop audio file here or click to browse</div>
+          <div class="drop-icon" style="font-size:1.6rem">📁</div>
+          <div style="font-size:0.88rem;font-weight:600;color:var(--text)">Upload Voice / Drop audio file here or click to browse</div>
           <div class="drop-hint">WAV, FLAC, OGG (Max 50MB)</div>
         </div>
 
@@ -1317,7 +1360,16 @@ footer {
               <div class="text-xs text-muted" id="hybrid-fused-conf">Fused Confidence: —</div>
             </div>
           </div>
-          <div class="prob-bar-list mb-1" id="hybrid-fused-prob-bars"></div>
+          <div class="card-title mb-1" style="margin-top:0.5rem">Primary 3-Class Sentiment Probabilities</div>
+          <div class="prob-bar-list mb-2" id="hybrid-fused-prob-bars"></div>
+
+          <div id="hybrid-fused-emo-section" class="hidden" style="margin-top:1.1rem;padding-top:1rem;border-top:1px solid var(--border)">
+            <div class="flex items-center justify-between flex-wrap gap-1 mb-1">
+              <div class="card-title" style="margin-bottom:0">Secondary 5-Mood Fused Prediction <span>· Joy / Sadness / Anger / Fear / Neutral</span></div>
+              <span class="badge-pill badge-active" id="hybrid-fused-emo-badge">🤔 NEUTRAL</span>
+            </div>
+            <div class="prob-bar-list" id="hybrid-fused-emo-bars"></div>
+          </div>
         </div>
 
         <!-- Modality Breakdowns -->
@@ -1325,7 +1377,7 @@ footer {
 
         <!-- Text Sub-System -->
         <div id="hybrid-text-card" class="card mb-2 hidden" style="background:var(--bg2)">
-          <div class="card-title">Verified Text Modality <span>· 3-Class Sentiment</span></div>
+          <div class="card-title">Verified Text Modality <span>· 3-Class Sentiment &amp; 5 Emotions</span></div>
           <div class="flex items-center gap-2 mb-2">
             <span style="font-size:2rem" id="hybrid-text-emoji">😊</span>
             <div>
@@ -1334,12 +1386,35 @@ footer {
             </div>
           </div>
           <div class="prob-bar-list mb-2" id="hybrid-text-prob-bars"></div>
+          <div style="margin-top:0.75rem;padding-top:0.75rem;border-top:1px solid var(--border)">
+            <div class="flex items-center justify-between flex-wrap gap-1 mb-1">
+              <div class="card-title" style="margin-bottom:0">Text 5-Emotion Breakdown</div>
+              <span class="badge-pill badge-active" id="hybrid-text-emo-badge">🤔 NEUTRAL</span>
+            </div>
+            <div class="prob-bar-list mb-2" id="hybrid-text-emo-bars"></div>
+          </div>
           <div class="text-xs text-muted" id="hybrid-text-details"></div>
         </div>
 
         <!-- Audio Sub-System -->
         <div id="hybrid-audio-card" class="card mb-2 hidden" style="background:var(--bg2)">
-          <div class="card-title">Extracted Audio Modality <span>· Acoustic Signal</span></div>
+          <div class="card-title">Extracted Audio Modality <span>· Sentiment, 5 Emotions &amp; Signal</span></div>
+          <div id="hybrid-audio-emo-section" class="hidden mb-2">
+            <div class="flex items-center gap-2 mb-2">
+              <span style="font-size:1.85rem" id="hybrid-audio-emoji">😐</span>
+              <div>
+                <div style="font-size:1.15rem;font-weight:800;text-transform:uppercase" id="hybrid-audio-sent">NEUTRAL</div>
+                <div class="text-xs text-muted" id="hybrid-audio-conf">Audio Confidence: —</div>
+              </div>
+            </div>
+            <div class="card-title mb-1">Audio 3-Class Sentiment</div>
+            <div class="prob-bar-list mb-2" id="hybrid-audio-sent-bars"></div>
+            <div class="flex items-center justify-between flex-wrap gap-1 mb-1">
+              <div class="card-title" style="margin-bottom:0">Audio 5-Emotion Breakdown</div>
+              <span class="badge-pill badge-active" id="hybrid-audio-emo-badge">🤔 NEUTRAL</span>
+            </div>
+            <div class="prob-bar-list mb-2" id="hybrid-audio-emo-bars"></div>
+          </div>
           <div class="meta-grid" id="hybrid-audio-meta"></div>
           <div class="table-wrap mt-2">
             <table class="feature-table">
@@ -1796,6 +1871,168 @@ function handleAudioSelect(e) {
   if (f) handleAudioFileSelection(f);
 }
 
+/* Live Microphone -> 16kHz Mono PCM WAV Recorder */
+let _micState = {
+  active: false,
+  target: null,
+  stream: null,
+  ctx: null,
+  processor: null,
+  chunks: [],
+  origSampleRate: 16000,
+  timerId: null,
+  startTime: 0,
+  rafId: null,
+  latestSamples: null,
+};
+
+function _downsampleBuffer(buffer, inRate, outRate) {
+  if (outRate === inRate) return buffer;
+  const ratio = inRate / outRate;
+  const outLen = Math.round(buffer.length / ratio);
+  const res = new Float32Array(outLen);
+  let offResult = 0, offBuf = 0;
+  while (offResult < outLen) {
+    const nextOff = Math.round((offResult + 1) * ratio);
+    let accum = 0, count = 0;
+    for (let i = offBuf; i < nextOff && i < buffer.length; i++) {
+      accum += buffer[i]; count++;
+    }
+    res[offResult] = count ? accum / count : 0;
+    offResult++; offBuf = nextOff;
+  }
+  return res;
+}
+
+function _encodeWav16k(floatSamples, sampleRate) {
+  const buf = new ArrayBuffer(44 + floatSamples.length * 2);
+  const view = new DataView(buf);
+  const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + floatSamples.length * 2, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, floatSamples.length * 2, true);
+  let off = 44;
+  for (let i = 0; i < floatSamples.length; i++) {
+    const s = Math.max(-1, Math.min(1, floatSamples[i]));
+    view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    off += 2;
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
+function _drawLiveMicCanvas(target) {
+  if (!_micState.active) return;
+  const canvas = document.getElementById(target === 'audio' ? 'audio-live-canvas' : 'hybrid-live-canvas');
+  if (canvas && _micState.latestSamples) {
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width = canvas.clientWidth || 460;
+    const h = canvas.height = 80;
+    ctx.fillStyle = '#060911';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#4f7cff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const samples = _micState.latestSamples;
+    const step = Math.max(1, Math.floor(samples.length / w));
+    for (let x = 0; x < w; x++) {
+      const idx = Math.min(samples.length - 1, x * step);
+      const y = (h / 2) + samples[idx] * (h * 0.45);
+      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  _micState.rafId = requestAnimationFrame(() => _drawLiveMicCanvas(target));
+}
+
+async function toggleMicRecording(target) {
+  if (_micState.active) {
+    // Stop active recording & hand WAV file to target handler
+    const recTarget = _micState.target;
+    _micState.active = false;
+    if (_micState.timerId) clearInterval(_micState.timerId);
+    if (_micState.rafId) cancelAnimationFrame(_micState.rafId);
+    if (_micState.processor) _micState.processor.disconnect();
+    if (_micState.ctx) await _micState.ctx.close().catch(() => {});
+    if (_micState.stream) _micState.stream.getTracks().forEach(t => t.stop());
+
+    const totalLen = _micState.chunks.reduce((acc, c) => acc + c.length, 0);
+    const merged = new Float32Array(totalLen);
+    let offset = 0;
+    for (const c of _micState.chunks) { merged.set(c, offset); offset += c.length; }
+    const down = _downsampleBuffer(merged, _micState.origSampleRate, 16000);
+    const wavBlob = _encodeWav16k(down, 16000);
+    const file = new File([wavBlob], `voice_${Date.now()}.wav`, { type: 'audio/wav' });
+
+    const btn = document.getElementById(recTarget === 'audio' ? 'audio-rec-btn' : 'hybrid-rec-btn');
+    const timer = document.getElementById(recTarget === 'audio' ? 'audio-rec-timer' : 'hybrid-rec-timer');
+    const wrap = document.getElementById(recTarget === 'audio' ? 'audio-live-rec-wrap' : 'hybrid-live-rec-wrap');
+    if (btn) btn.textContent = recTarget === 'audio' ? '🎙️ Start Recording' : '🎙️ Record Voice';
+    if (timer) timer.classList.add('hidden');
+    if (wrap) wrap.classList.add('hidden');
+
+    if (recTarget === 'audio') {
+      handleAudioFileSelection(file);
+    } else {
+      handleHybridAudioFileSelection(file);
+    }
+    return;
+  }
+
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      alert('Microphone recording requires HTTPS or localhost with browser microphone access.');
+      return;
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtxClass();
+    const source = ctx.createMediaStreamSource(stream);
+    const processor = ctx.createScriptProcessor(4096, 1, 1);
+
+    _micState = {
+      active: true, target, stream, ctx, processor,
+      chunks: [], origSampleRate: ctx.sampleRate || 16000,
+      startTime: Date.now(), timerId: null, rafId: null, latestSamples: null,
+    };
+
+    processor.onaudioprocess = (e) => {
+      if (!_micState.active) return;
+      const ch = new Float32Array(e.inputBuffer.getChannelData(0));
+      _micState.chunks.push(ch);
+      _micState.latestSamples = ch;
+    };
+    source.connect(processor);
+    processor.connect(ctx.destination);
+
+    const btn = document.getElementById(target === 'audio' ? 'audio-rec-btn' : 'hybrid-rec-btn');
+    const timer = document.getElementById(target === 'audio' ? 'audio-rec-timer' : 'hybrid-rec-timer');
+    const wrap = document.getElementById(target === 'audio' ? 'audio-live-rec-wrap' : 'hybrid-live-rec-wrap');
+    if (btn) btn.textContent = '⏹️ Stop Recording';
+    if (timer) { timer.textContent = '● REC 00:00'; timer.classList.remove('hidden'); }
+    if (wrap) wrap.classList.remove('hidden');
+
+    _micState.timerId = setInterval(() => {
+      const secs = Math.floor((Date.now() - _micState.startTime) / 1000);
+      const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+      const ss = String(secs % 60).padStart(2, '0');
+      if (timer) timer.textContent = `● REC ${mm}:${ss}`;
+    }, 250);
+    _drawLiveMicCanvas(target);
+  } catch (err) {
+    alert('Could not access microphone: ' + err.message);
+  }
+}
+
 function handleAudioFileSelection(f) {
   currentAudioFile = f;
   const url = URL.createObjectURL(f);
@@ -1850,11 +2087,17 @@ function renderAudioResult(d) {
   const box = document.getElementById('audio-result');
   box.classList.add('show');
 
+  const sent = d.sentiment || 'neutral';
   const emo = d.emotion || 'neutral';
-  document.getElementById('audio-res-emoji').textContent = d.emotion_emoji || emojiForEmotion(emo);
-  document.getElementById('audio-res-label').textContent = emo.toUpperCase();
-  document.getElementById('audio-res-conf').textContent = `Heuristic Confidence: ${d.confidence_pct || '—'}`;
+  document.getElementById('audio-res-emoji').textContent = d.sentiment_emoji || emojiForSentiment(sent);
+  const lblEl = document.getElementById('audio-res-label');
+  lblEl.textContent = sent.toUpperCase();
+  lblEl.className = `sentiment-label sent-${sent}`;
+  document.getElementById('audio-res-conf').textContent = `Normalized Confidence: ${d.sentiment_confidence_pct || d.confidence_pct || '—'}`;
 
+  if (d.sentiment_probabilities) {
+    renderProbBars('audio-sentiment-prob-bars', d.sentiment_probabilities, true);
+  }
   renderProbBars('audio-prob-bars', d.probabilities || {}, false);
 
   const meta = [
@@ -1863,7 +2106,7 @@ function renderAudioResult(d) {
     { k: 'Extractor', v: d.extractor || 'openSMILE' },
     { k: 'Feature Set', v: d.feature_set || 'eGeMAPSv02' },
     { k: 'Features Count', v: d.num_features_extracted ?? '88' },
-    { k: 'Acoustic Model', v: 'Acoustic Rule Heuristic' },
+    { k: 'Fine-Grained Emotion', v: `${emo.toUpperCase()} (${d.confidence_pct || '—'})` },
   ];
   document.getElementById('audio-meta-grid').innerHTML = meta.map(m =>
     `<div class="meta-item"><div class="meta-key">${m.k}</div><div class="meta-val">${m.v}</div></div>`
@@ -2014,6 +2257,15 @@ function renderHybridResult(d) {
     if (d.sentiment_probabilities) {
       renderProbBars('hybrid-fused-prob-bars', d.sentiment_probabilities, true);
     }
+    const emoSec = document.getElementById('hybrid-fused-emo-section');
+    if (d.emotion_probabilities && d.fused_emotion) {
+      emoSec.classList.remove('hidden');
+      const fe = d.fused_emotion.toLowerCase();
+      document.getElementById('hybrid-fused-emo-badge').textContent = `${emojiForEmotion(fe)} ${fe.toUpperCase()} (${(d.emotion_probabilities[fe] * 100 || 0).toFixed(1)}%)`;
+      renderProbBars('hybrid-fused-emo-bars', d.emotion_probabilities, false);
+    } else {
+      emoSec.classList.add('hidden');
+    }
   } else {
     fusedCard.classList.add('hidden');
     badgeEl.className = 'badge-pill badge-untrained';
@@ -2037,6 +2289,11 @@ function renderHybridResult(d) {
     if (tp.sentiment_probabilities) {
       renderProbBars('hybrid-text-prob-bars', tp.sentiment_probabilities, true);
     }
+    const te = (tp.emotion || 'neutral').toLowerCase();
+    document.getElementById('hybrid-text-emo-badge').textContent = `${emojiForEmotion(te)} ${te.toUpperCase()} (${tp.confidence_pct || '—'})`;
+    if (tp.probabilities) {
+      renderProbBars('hybrid-text-emo-bars', tp.probabilities, false);
+    }
     document.getElementById('hybrid-text-details').textContent =
       `Language: ${tp.language_detected || '—'} · Script: ${tp.language_script || '—'} · Code-Mixed: ${tp.is_code_mixed ? 'Yes' : 'No'}`;
   } else {
@@ -2048,6 +2305,21 @@ function renderHybridResult(d) {
   if (d.audio_analysis) {
     audioCard.classList.remove('hidden');
     const aa = d.audio_analysis;
+    const audioEmoWrap = document.getElementById('hybrid-audio-emo-section');
+    if (aa.probabilities && aa.emotion) {
+      audioEmoWrap.classList.remove('hidden');
+      const asent = (aa.sentiment || 'neutral').toLowerCase();
+      const aemo = aa.emotion.toLowerCase();
+      document.getElementById('hybrid-audio-emoji').textContent = emojiForSentiment(asent);
+      document.getElementById('hybrid-audio-sent').textContent = asent.toUpperCase();
+      document.getElementById('hybrid-audio-sent').className = `sentiment-label sent-${asent}`;
+      document.getElementById('hybrid-audio-conf').textContent = `Audio Confidence: ${aa.sentiment_confidence_pct || aa.confidence_pct || '—'}`;
+      if (aa.sentiment_probabilities) renderProbBars('hybrid-audio-sent-bars', aa.sentiment_probabilities, true);
+      document.getElementById('hybrid-audio-emo-badge').textContent = `${emojiForEmotion(aemo)} ${aemo.toUpperCase()} (${aa.confidence_pct || '—'})`;
+      renderProbBars('hybrid-audio-emo-bars', aa.probabilities, false);
+    } else {
+      audioEmoWrap.classList.add('hidden');
+    }
     const meta = [
       { k: 'Duration', v: `${aa.duration_seconds || '—'}s` },
       { k: 'Sample Rate', v: `${aa.sample_rate || '—'} Hz` },
@@ -2349,7 +2621,7 @@ function renderAudioSamplesGrid(samples) {
       <div class="sample-audio-card" id="card-${s.id}">
         <div class="sample-audio-header">
           <span class="sample-audio-title">🇮🇳 ${s.language_name}</span>
-          <span class="badge-pill badge-active">Genuine Speech</span>
+          <span class="badge-pill badge-active">Spoken Sentence</span>
         </div>
         <div class="sample-audio-transcript indic-text">
           <strong>${s.transcript || '—'}</strong>

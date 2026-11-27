@@ -1,0 +1,14 @@
+{
+  "model_type": "audio_sentiment",
+  "train_samples": 4044,
+  "eval_samples": 1118,
+  "feature_dim": 88,
+  "three_class_accuracy": 0.5376,
+  "three_class_macro_f1": 0.4635,
+  "three_class_macro_precision": 0.4923,
+  "three_class_macro_recall": 0.4655,
+  "five_emotion_accuracy": 0.4991,
+  "five_emotion_macro_f1": 0.3848,
+  "classification_report_3class": "              precision    recall  f1-score   support\n\n    negative       0.64      0.40      0.50       416\n     neutral       0.56      0.77      0.65       508\n    positive       0.28      0.23      0.25       194\n\n    accuracy                           0.54      1118\n   macro avg       0.49      0.47      0.46      1118\nweighted avg       0.54      0.54      0.52      1118\n",
+  "classification_report_5emotion": "              precision    recall  f1-score   support\n\n       anger       0.52      0.36      0.43       203\n        fear       0.51      0.27      0.35        71\n         joy       0.27      0.24      0.25       194\n     neutral       0.55      0.78      0.65       508\n     sadness       0.45      0.17      0.25       142\n\n    accuracy                           0.50      1118\n   macro avg       0.46      0.36      0.38      1118\nweighted avg       0.48      0.50      0.47      1118\n"
+}

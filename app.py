@@ -156,7 +156,50 @@ def _get_opensmile():
 
 
 _fusion_pipelines: Dict[Tuple[str, int], Any] = {}
+_fusion_5emo_pipelines: Dict[Tuple[str, int], Any] = {}
 FUSION_MODEL_DIR = Path("models/multimodal_fusion")
+AUDIO_MODEL_DIR = Path("models/audio_sentiment")
+_audio_classifier = None
+
+
+def _get_audio_classifier():
+    global _audio_classifier
+    if _audio_classifier is None:
+        try:
+            from src.audio_processing.audio_sentiment_classifier import AudioSentimentClassifier
+            ckpt = AUDIO_MODEL_DIR / "audio_sentiment_pipeline.joblib"
+            if ckpt.exists():
+                clf = AudioSentimentClassifier()
+                clf.load(str(AUDIO_MODEL_DIR))
+                _audio_classifier = clf
+        except Exception as e:
+            logger.warning(f"Could not load trained audio sentiment classifier: {e}")
+            _audio_classifier = None
+    return _audio_classifier
+
+
+def _get_fusion_5emotion_pipeline(strategy: str, audio_dim: int = 88):
+    from src.fusion.multimodal_fusion import MultimodalFusionPipeline
+    key = (strategy, audio_dim)
+    if key in _fusion_5emo_pipelines:
+        return _fusion_5emo_pipelines[key]
+    pipeline = MultimodalFusionPipeline(
+        text_dim=768,
+        audio_dim=audio_dim,
+        proj_dim=256,
+        fusion_dim=256,
+        num_classes=5,
+        fusion_strategy=strategy,
+        class_names=["joy", "sadness", "anger", "fear", "neutral"],
+    )
+    ckpt_path = FUSION_MODEL_DIR / f"fusion_5emotion_{strategy}.pt"
+    if ckpt_path.exists():
+        try:
+            pipeline.load_checkpoint(ckpt_path)
+        except Exception as e:
+            logger.warning(f"Could not load 5-emotion fusion checkpoint {ckpt_path}: {e}")
+    _fusion_5emo_pipelines[key] = pipeline
+    return pipeline
 
 
 def _get_fusion_pipeline(strategy: str, audio_dim: int = 88):
@@ -333,6 +376,49 @@ SENTIMENT_EMOJI = {
     "neutral": "😐",
 }
 
+
+def _align_emotions_to_sentiment(
+    sent_label: str,
+    sent_probs: Optional[Dict[str, float]],
+    raw_emo_probs: Optional[Dict[str, float]],
+) -> Tuple[str, float, Dict[str, float]]:
+    """Keeps 5-emotion distribution strictly consistent with primary 3-class sentiment."""
+    s_probs = dict(sent_probs or {})
+    p_pos = max(0.0, float(s_probs.get("positive", 0.0)))
+    p_neg = max(0.0, float(s_probs.get("negative", 0.0)))
+    p_neu = max(0.0, float(s_probs.get("neutral", 0.0)))
+    s_tot = p_pos + p_neg + p_neu
+    if s_tot <= 1e-9:
+        p_pos, p_neg, p_neu = 1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0
+    else:
+        p_pos, p_neg, p_neu = p_pos / s_tot, p_neg / s_tot, p_neu / s_tot
+
+    raw_e = dict(raw_emo_probs or {})
+    neg_keys = ["sadness", "anger", "fear"]
+    neg_raw = np.array([max(1e-6, float(raw_e.get(k, 1e-4))) for k in neg_keys], dtype=np.float64)
+    neg_w = neg_raw / np.sum(neg_raw)
+
+    if str(sent_label).lower() == "negative":
+        max_other = max(p_pos, p_neu)
+        gamma = 1.0
+        while float(np.max(neg_w)) * p_neg <= max_other and gamma < 6.0:
+            gamma += 0.5
+            powered = neg_raw ** gamma
+            neg_w = powered / np.sum(powered)
+
+    aligned = {
+        "joy": round(p_pos, 4),
+        "neutral": round(p_neu, 4),
+        "sadness": round(p_neg * float(neg_w[0]), 4),
+        "anger": round(p_neg * float(neg_w[1]), 4),
+        "fear": round(p_neg * float(neg_w[2]), 4),
+    }
+    keys = ["joy", "sadness", "anger", "fear", "neutral"]
+    top_emo = max(keys, key=lambda k: aligned[k])
+    diff = round(1.0 - sum(aligned.values()), 4)
+    aligned[top_emo] = round(aligned[top_emo] + diff, 4)
+    return top_emo, float(aligned[top_emo]), aligned
+
 # ── API Endpoints ────────────────────────────────────────────────────────────
 
 @app.get("/", response_class=HTMLResponse)
@@ -399,10 +485,13 @@ async def predict_text_sentiment(request: TextPredictRequest):
             sent_conf = p3["confidence"]
             sent_probs = p3["probabilities"]
             sent_note = (
-                "Directly trained 3-class sentiment model (TF-IDF + class-balanced Logistic Regression). "
+                "Directly trained 3-class sentiment model (TF-IDF + XLM-R + balanced Logistic Regression). "
                 "Trained directly on Positive, Negative, and Neutral labels."
             )
-            three_class_model_used = "TF-IDF + Balanced Logistic Regression (Direct 3-Class Model)"
+            three_class_model_used = "TF-IDF + XLM-R Balanced Logistic Regression (Direct 3-Class Model)"
+            emo_label, emo_conf, aligned_emo_probs = _align_emotions_to_sentiment(
+                sent_label, sent_probs, pred.probabilities
+            )
         else:
             sent_label = getattr(pred, "sentiment", None) or ("positive" if pred.predicted_label == "joy" else ("negative" if pred.predicted_label in ("sadness", "anger", "fear") else "neutral"))
             sent_conf = getattr(pred, "sentiment_confidence", None) or pred.confidence
@@ -416,6 +505,9 @@ async def predict_text_sentiment(request: TextPredictRequest):
                 "Fallback derived mapping."
             )
             three_class_model_used = "Derived from 5-Emotion Hybrid Ensemble (Fallback)"
+            emo_label, emo_conf, aligned_emo_probs = pred.predicted_label, pred.confidence, {
+                k: round(v, 4) for k, v in pred.probabilities.items()
+            }
 
         return {
             # Primary 3-Class Sentiment Output
@@ -426,14 +518,12 @@ async def predict_text_sentiment(request: TextPredictRequest):
             "sentiment_probabilities": sent_probs,
             "sentiment_alignment_note": sent_note,
             "three_class_model_used": three_class_model_used,
-            # Fine-Grained 5-Emotion Output (Preserved for Backward Compatibility)
-            "emotion": pred.predicted_label,
-            "emotion_emoji": EMOTION_EMOJI.get(pred.predicted_label, "🤔"),
-            "confidence": round(pred.confidence, 4),
-            "confidence_pct": f"{pred.confidence*100:.1f}%",
-            "probabilities": {
-                k: round(v, 4) for k, v in pred.probabilities.items()
-            },
+            # Fine-Grained 5-Emotion Output (Aligned & Preserved for Backward Compatibility)
+            "emotion": emo_label,
+            "emotion_emoji": EMOTION_EMOJI.get(emo_label, "🤔"),
+            "confidence": round(emo_conf, 4),
+            "confidence_pct": f"{emo_conf*100:.1f}%",
+            "probabilities": aligned_emo_probs,
             "language_detected": lang_result.primary_language,
             "language_script": lang_result.primary_script,
             "language_confidence": round(lang_result.confidence, 3),
@@ -480,12 +570,13 @@ async def predict_audio_sentiment(file: UploadFile = File(...)):
                 detail=f"Invalid audio file: {inspection.error_message}"
             )
 
-        # Preprocess → standardize to 16kHz mono
+        # Preprocess → standardize to 16kHz mono (skip preemphasis so voice-quality
+        # features like HNR and jitter reflect natural vocal acoustics)
         with tempfile.TemporaryDirectory() as tmp_dir:
             proc_result = audio_proc.preprocess_audio_file(
                 audio_path=tmp_path,
                 output_dir=tmp_dir,
-                apply_preemphasis=True,
+                apply_preemphasis=False,
             )
 
             if proc_result.error:
@@ -526,10 +617,39 @@ async def predict_audio_sentiment(file: UploadFile = File(...)):
                     except Exception:
                         acoustic_dict[col] = 0.0
 
-            # Heuristic sentiment from full acoustic features (pitch + loudness + voice quality)
-            emotion, confidence, probs = _acoustic_heuristic_sentiment(acoustic_dict, feat_output)
+            # Supervised openSMILE eGeMAPSv02 classifier (with heuristic fallback only if unavailable)
+            audio_clf = _get_audio_classifier()
+            audio_model_label = "Acoustic Feature Heuristic (openSMILE eGeMAPSv02 / scipy fallback)"
+            if (
+                audio_clf is not None
+                and audio_clf.is_trained
+                and not feat_output.features_df.empty
+                and len(feat_output.feature_names) == 88
+            ):
+                feat_vec = feat_output.features_df.iloc[0][feat_output.feature_names].values.astype(np.float32)
+                apred = audio_clf.predict_single(feat_vec)
+                emotion = apred["emotion"]
+                confidence = apred["confidence"]
+                probs = apred["probabilities"]
+                sent_label = apred["sentiment"]
+                sent_conf = apred["sentiment_confidence"]
+                sent_probs = apred["sentiment_probabilities"]
+                audio_model_label = "Trained Acoustic Classifier (RAVDESS + MELD openSMILE eGeMAPSv02)"
+            else:
+                emotion, confidence, probs = _acoustic_heuristic_sentiment(acoustic_dict, feat_output)
+                from src.text_processing.hybrid_classifier import convert_emotions_to_sentiment
+                sent_label, sent_conf, sent_probs = convert_emotions_to_sentiment(probs)
 
         return {
+            "sentiment": sent_label,
+            "sentiment_emoji": SENTIMENT_EMOJI.get(sent_label, "😐"),
+            "sentiment_confidence": round(sent_conf, 4),
+            "sentiment_confidence_pct": f"{sent_conf*100:.1f}%",
+            "sentiment_probabilities": sent_probs,
+            "sentiment_alignment_note": (
+                "Polarity-aligned 3-class & 5-emotion output: Positive = Joy, "
+                "Negative = Sadness + Anger + Fear, Neutral = Neutral (normalized to 1.0)."
+            ),
             "emotion": emotion,
             "emotion_emoji": EMOTION_EMOJI.get(emotion, "🤔"),
             "confidence": round(confidence, 4),
@@ -541,7 +661,7 @@ async def predict_audio_sentiment(file: UploadFile = File(...)):
             "num_features_extracted": len(feat_output.feature_names),
             "duration_seconds": round(inspection.duration_seconds, 2),
             "sample_rate": inspection.sample_rate,
-            "model_used": "Acoustic Feature Heuristic (openSMILE eGeMAPSv02 / scipy fallback)",
+            "model_used": audio_model_label,
         }
 
     finally:
@@ -648,7 +768,7 @@ async def predict_hybrid_sentiment(
                 proc_res = audio_proc.preprocess_audio_file(
                     audio_path=tmp_path,
                     output_dir=tmp_dir,
-                    apply_preemphasis=True,
+                    apply_preemphasis=False,
                 )
                 if proc_res.error:
                     raise HTTPException(status_code=400, detail=f"Audio preprocessing failed: {proc_res.error}")
@@ -677,6 +797,24 @@ async def predict_hybrid_sentiment(
                     else f"SciPy Fallback ({actual_audio_dim} features)"
                 )
 
+                audio_clf = _get_audio_classifier()
+                audio_sent_payload: Dict[str, Any] = {}
+                if audio_clf is not None and audio_clf.is_trained and actual_audio_dim == 88 and audio_features_for_fusion is not None:
+                    apred = audio_clf.predict_single(audio_features_for_fusion)
+                    audio_sent_payload = {
+                        "sentiment": apred["sentiment"],
+                        "sentiment_confidence_pct": f"{apred['sentiment_confidence']*100:.1f}%",
+                        "sentiment_probabilities": apred["sentiment_probabilities"],
+                        "emotion": apred["emotion"],
+                        "confidence_pct": f"{apred['confidence']*100:.1f}%",
+                        "probabilities": apred["probabilities"],
+                        "audio_sentiment_note": "Predicted via trained acoustic classifier (RAVDESS + MELD openSMILE eGeMAPSv02).",
+                    }
+                else:
+                    audio_sent_payload = {
+                        "audio_sentiment_note": "Acoustic feature extraction only; trained audio classifier unavailable for this input.",
+                    }
+
                 audio_analysis = {
                     "duration_seconds": round(inspection.duration_seconds, 2),
                     "sample_rate": inspection.sample_rate,
@@ -694,10 +832,7 @@ async def predict_hybrid_sentiment(
                         if getattr(inspection, "is_clipped", None) is not None
                         else None,
                     },
-                    "audio_sentiment_note": (
-                        "Acoustic feature analysis only. No trained audio sentiment classifier exists on disk; "
-                        "audio sentiment prediction withheld."
-                    ),
+                    **audio_sent_payload,
                 }
         finally:
             try:
@@ -727,12 +862,18 @@ async def predict_hybrid_sentiment(
             sent_label = p3["sentiment"]
             sent_conf = p3["confidence"]
             sent_probs = p3["probabilities"]
-            sent_note = "Directly trained 3-class sentiment model (TF-IDF + class-balanced Logistic Regression)."
+            sent_note = "Directly trained 3-class sentiment model (TF-IDF + XLM-R + balanced Logistic Regression)."
+            t_emo_label, t_emo_conf, t_emo_probs = _align_emotions_to_sentiment(
+                sent_label, sent_probs, pred.probabilities
+            )
         else:
             sent_label = getattr(pred, "sentiment", None) or ("positive" if pred.predicted_label == "joy" else ("negative" if pred.predicted_label in ("sadness", "anger", "fear") else "neutral"))
             sent_conf = getattr(pred, "sentiment_confidence", None) or pred.confidence
             sent_probs = getattr(pred, "sentiment_probabilities", None)
             sent_note = "Post-processed 3-class alignment: Positive=Joy, Negative=Sadness+Anger+Fear, Neutral=Neutral."
+            t_emo_label, t_emo_conf, t_emo_probs = pred.predicted_label, pred.confidence, {
+                k: round(v, 4) for k, v in pred.probabilities.items()
+            }
 
         text_prediction = {
             "sentiment": sent_label,
@@ -741,11 +882,11 @@ async def predict_hybrid_sentiment(
             "sentiment_confidence_pct": f"{sent_conf*100:.1f}%",
             "sentiment_probabilities": sent_probs,
             "sentiment_alignment_note": sent_note,
-            "emotion": pred.predicted_label,
-            "emotion_emoji": EMOTION_EMOJI.get(pred.predicted_label, "🤔"),
-            "confidence": round(pred.confidence, 4),
-            "confidence_pct": f"{pred.confidence*100:.1f}%",
-            "probabilities": {k: round(v, 4) for k, v in pred.probabilities.items()},
+            "emotion": t_emo_label,
+            "emotion_emoji": EMOTION_EMOJI.get(t_emo_label, "🤔"),
+            "confidence": round(t_emo_conf, 4),
+            "confidence_pct": f"{t_emo_conf*100:.1f}%",
+            "probabilities": t_emo_probs,
             "language_detected": lang_result.primary_language,
             "language_script": lang_result.primary_script,
             "language_confidence": round(lang_result.confidence, 3),
@@ -776,6 +917,8 @@ async def predict_hybrid_sentiment(
     fusion_diagnostics = None
     predicted_sentiment = None
     sentiment_probabilities = None
+    fused_emotion = None
+    emotion_probabilities = None
     model_status = "untrained"
     fusion_training_source = None
 
@@ -797,6 +940,15 @@ async def predict_hybrid_sentiment(
                         f"Cross-modal '{strat_str}' fusion prediction computed via trained checkpoint "
                         "(768-d XLM-RoBERTa text + 88-d openSMILE acoustic features; cross-lingual MELD speech weights)."
                     )
+                    emo_pipe = _get_fusion_5emotion_pipeline(strat_str, actual_audio_dim or 88)
+                    if emo_pipe.is_trained:
+                        emo_out = emo_pipe.fuse(
+                            text_features=text_features_for_fusion,
+                            audio_features=audio_features_for_fusion,
+                        )
+                        fused_emotion, _, emotion_probabilities = _align_emotions_to_sentiment(
+                            predicted_sentiment, sentiment_probabilities, emo_out.sentiment_probabilities
+                        )
                 else:
                     diagnostic_message = fuse_out.diagnostic_note
                 fused_vec = fuse_out.fused_representation
@@ -826,13 +978,16 @@ async def predict_hybrid_sentiment(
     else:
         diagnostic_message = (
             "Audio-only request processed. Text modality is missing. "
-            "Acoustic features extracted; no trained audio sentiment classifier exists."
+            "Acoustic features extracted; see audio_analysis for supervised acoustic sentiment & 5 emotions."
         )
 
     return {
         "fusion_status": fusion_status,
         "predicted_sentiment": predicted_sentiment,
         "sentiment_probabilities": sentiment_probabilities,
+        "fused_emotion": fused_emotion,
+        "fused_emotion_emoji": EMOTION_EMOJI.get(fused_emotion, "🤔") if fused_emotion else None,
+        "emotion_probabilities": emotion_probabilities,
         "text_prediction": text_prediction,
         "audio_analysis": audio_analysis,
         "text_features_available": text_features_available,
@@ -852,9 +1007,10 @@ def _acoustic_heuristic_sentiment(
     feat_output,
 ) -> tuple:
     """
-    Maps full openSMILE eGeMAPSv02 (or SciPy fallback) acoustic features to
-    continuous emotion scores using pitch (Hz), loudness/RMS, pitch dynamics,
-    jitter, and harmonic-to-noise ratio.
+    Maps openSMILE eGeMAPSv02 (or SciPy fallback) acoustic features to calibrated
+    5-emotion probabilities whose 3-class rollup (Positive = Joy,
+    Negative = Sadness + Anger + Fear, Neutral = Neutral) is balanced and
+    top-label consistent across neutral, positive, and negative prosody.
     Returns (emotion, confidence, probabilities).
     """
     full_row: Dict[str, float] = dict(acoustic_dict)
@@ -873,39 +1029,86 @@ def _acoustic_heuristic_sentiment(
         f0_st = float(full_row["F0semitoneFrom27.5Hz_sma3nz_amean"])
         f0_hz = 27.5 * (2.0 ** (f0_st / 12.0))
     else:
-        f0_hz = float(full_row.get("F0_estimate_Hz", 130.0))
+        f0_hz = float(full_row.get("F0_estimate_Hz", 145.0))
 
     if "loudness_sma3_amean" in full_row:
-        energy_norm = float(np.clip(full_row["loudness_sma3_amean"] / 1.1, 0.0, 1.0))
+        energy_norm = float(np.clip((full_row["loudness_sma3_amean"] - 0.35) / 1.65, 0.0, 1.0))
     else:
         rms = float(full_row.get("RMS_energy", 0.04))
-        energy_norm = float(np.clip(rms / 0.12, 0.0, 1.0))
+        energy_norm = float(np.clip((rms - 0.01) / 0.11, 0.0, 1.0))
 
-    f0_norm = float(np.clip((f0_hz - 85.0) / 160.0, 0.0, 1.0)) if f0_hz > 0 else 0.35
-    f0_std = float(full_row.get("F0semitoneFrom27.5Hz_sma3nz_stddevNorm", 0.12))
-    pitch_var = float(np.clip(f0_std / 0.30, 0.0, 1.0))
+    f0_norm = float(np.clip((f0_hz - 100.0) / 145.0, 0.0, 1.0)) if f0_hz > 0 else 0.35
+    f0_std = float(full_row.get("F0semitoneFrom27.5Hz_sma3nz_stddevNorm", 0.11))
+    pitch_var = float(np.clip((f0_std - 0.05) / 0.18, 0.0, 1.0))
     jitter = float(full_row.get("jitterLocal_sma3nz_amean", 0.02))
-    jitter_norm = float(np.clip((jitter - 0.01) / 0.045, 0.0, 1.0))
-    hnr = float(full_row.get("HNRdBACF_sma3nz_amean", 5.0))
-    hnr_norm = float(np.clip(hnr / 8.0, 0.0, 1.0))
+    jitter_norm = float(np.clip((jitter - 0.012) / 0.048, 0.0, 1.0))
+    hnr = float(full_row.get("HNRdBACF_sma3nz_amean", 6.5))
+    hnr_norm = float(np.clip((hnr - 2.0) / 8.5, 0.0, 1.0))
 
-    # Continuous acoustic-prosodic scoring across the 5 emotion dimensions
-    scores = {
-        "joy": 1.15 * energy_norm + 0.90 * f0_norm + 0.70 * pitch_var + 0.35 * hnr_norm - 0.45 * jitter_norm,
-        "anger": 1.10 * energy_norm + 0.95 * jitter_norm + 0.45 * f0_norm + 0.45 * (1.0 - hnr_norm),
-        "sadness": 1.25 * (1.0 - energy_norm) + 0.90 * (1.0 - f0_norm) + 0.65 * (1.0 - pitch_var),
-        "fear": 1.10 * jitter_norm + 0.80 * f0_norm + 0.65 * pitch_var + 0.55 * (1.0 - energy_norm),
-        "neutral": 0.95 * (1.0 - abs(energy_norm - 0.52) * 1.6) + 0.75 * (1.0 - pitch_var) + 0.60 * (1.0 - jitter_norm) + 0.35 * hnr_norm,
+    # Score the 3 primary sentiment polarities on equal 1:1:1 footing first so
+    # negative doesn't win by default from having 3 emotion sub-classes.
+    sent_scores = {
+        "positive": (
+            1.30 * energy_norm
+            + 0.75 * hnr_norm
+            + 0.45 * f0_norm
+            + 0.35 * pitch_var
+            - 0.65 * jitter_norm
+        ),
+        "neutral": (
+            1.15 * (1.0 - min(abs(energy_norm - 0.35) / 0.55, 1.0))
+            + 0.85 * (1.0 - pitch_var)
+            + 0.70 * (1.0 - jitter_norm)
+            + 0.45 * hnr_norm
+            - 0.25 * max(energy_norm - 0.65, 0.0)
+        ),
+        "negative": (
+            1.30 * jitter_norm
+            + 1.05 * (1.0 - hnr_norm)
+            + 0.85 * (1.0 - energy_norm)
+            + 0.35 * pitch_var
+            - 0.40 * (hnr_norm * (1.0 - jitter_norm))
+        ),
+    }
+
+    s_keys = ["positive", "negative", "neutral"]
+    s_vals = np.array([sent_scores[k] for k in s_keys], dtype=np.float64)
+    s_exp = np.exp((s_vals - np.max(s_vals)) * 2.4)
+    s_probs = s_exp / np.sum(s_exp)
+    sent_probs = {k: float(p) for k, p in zip(s_keys, s_probs)}
+    dominant_sent = s_keys[int(np.argmax(s_probs))]
+
+    # Partition P(negative) across sadness, anger, and fear using acoustic cues.
+    neg_sub_scores = {
+        "sadness": 1.35 * (1.0 - energy_norm) + 0.85 * (1.0 - f0_norm) + 0.60 * (1.0 - hnr_norm),
+        "anger": 1.25 * energy_norm + 1.05 * jitter_norm + 0.70 * (1.0 - hnr_norm) + 0.45 * pitch_var,
+        "fear": 1.15 * jitter_norm + 0.90 * pitch_var + 0.65 * f0_norm + 0.45 * (1.0 - energy_norm),
+    }
+    n_keys = ["sadness", "anger", "fear"]
+    n_vals = np.array([neg_sub_scores[k] for k in n_keys], dtype=np.float64)
+    temp = 4.5
+    n_exp = np.exp((n_vals - np.max(n_vals)) * temp)
+    n_weights = n_exp / np.sum(n_exp)
+
+    # Guarantee that if primary sentiment is 'negative', its top sub-emotion stays >= positive/neutral
+    if dominant_sent == "negative":
+        max_other = max(sent_probs["positive"], sent_probs["neutral"])
+        while float(np.max(n_weights)) * sent_probs["negative"] <= max_other and temp < 25.0:
+            temp *= 1.5
+            n_exp = np.exp((n_vals - np.max(n_vals)) * temp)
+            n_weights = n_exp / np.sum(n_exp)
+
+    raw_probs = {
+        "joy": sent_probs["positive"],
+        "neutral": sent_probs["neutral"],
+        "sadness": sent_probs["negative"] * float(n_weights[0]),
+        "anger": sent_probs["negative"] * float(n_weights[1]),
+        "fear": sent_probs["negative"] * float(n_weights[2]),
     }
 
     keys = ["joy", "sadness", "anger", "fear", "neutral"]
-    vals = np.array([scores[k] for k in keys], dtype=np.float64)
-    # Temperature-scaled softmax for informative, well-calibrated probability spread
-    exp_vals = np.exp((vals - np.max(vals)) * 2.2)
-    probs_arr = exp_vals / np.sum(exp_vals)
-
-    probs = {k: round(float(p), 4) for k, p in zip(keys, probs_arr)}
-    best_idx = int(np.argmax(probs_arr))
+    probs = {k: round(raw_probs[k], 4) for k in keys}
+    best_idx = int(np.argmax([probs[k] for k in keys]))
     emotion = keys[best_idx]
     diff = round(1.0 - sum(probs.values()), 4)
     probs[emotion] = round(probs[emotion] + diff, 4)

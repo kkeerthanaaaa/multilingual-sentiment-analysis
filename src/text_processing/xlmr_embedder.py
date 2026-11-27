@@ -107,16 +107,22 @@ def compute_oov_adaptive_weights(
     pipeline: Any,
     texts: List[str],
     base_emb_weight: float,
-    min_tfidf_nnz: int = 5,
-    oov_emb_weight: float = 0.85,
+    min_tfidf_nnz: int = 4,
+    oov_emb_weight: float = 0.38,
 ) -> Optional[np.ndarray]:
-    """Increases transformer weight when TF-IDF vocabulary overlap is very low."""
+    """Moderately increases transformer weight only when both word and char TF-IDF overlap are low."""
     try:
         features = pipeline.named_steps.get("features")
         if features is not None and hasattr(features, "transformer_list"):
             word_vec = features.transformer_list[0][1]
-            nnz = np.asarray(word_vec.transform(texts).getnnz(axis=1))
-            return np.where(nnz < min_tfidf_nnz, max(base_emb_weight, oov_emb_weight), base_emb_weight)
+            word_nnz = np.asarray(word_vec.transform(texts).getnnz(axis=1))
+            if len(features.transformer_list) > 1:
+                char_vec = features.transformer_list[1][1]
+                char_nnz = np.asarray(char_vec.transform(texts).getnnz(axis=1))
+                low_cov = (word_nnz < min_tfidf_nnz) & (char_nnz < 8)
+            else:
+                low_cov = word_nnz < min_tfidf_nnz
+            return np.where(low_cov, max(base_emb_weight, oov_emb_weight), base_emb_weight)
     except Exception:
         pass
     return None

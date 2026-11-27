@@ -120,11 +120,11 @@ def train_three_class_model(
 
     classifier = ThreeClassSentimentClassifier(
         c_param=3.0,
-        max_iter=max_iter,
+        max_iter=1500,
         random_state=random_state,
         use_transformer_embeddings=use_emb,
-        emb_weight=0.20,
-        emb_c_param=0.1,
+        emb_weight=0.25,
+        emb_c_param=0.2,
     )
     metrics = classifier.fit(
         train_texts=train_texts,

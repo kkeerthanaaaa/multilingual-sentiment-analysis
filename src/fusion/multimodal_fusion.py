@@ -237,6 +237,7 @@ class MultimodalFusionPipeline:
     """
 
     CLASS_NAMES = ["positive", "negative", "neutral"]
+    EMOTION_CLASS_NAMES = ["joy", "sadness", "anger", "fear", "neutral"]
 
     def __init__(
         self,
@@ -247,12 +248,19 @@ class MultimodalFusionPipeline:
         num_classes: int = 3,
         fusion_strategy: Union[FusionStrategy, str] = FusionStrategy.GATED,
         device: Optional[str] = None,
+        class_names: Optional[List[str]] = None,
     ):
         self.text_dim = text_dim
         self.audio_dim = audio_dim
         self.proj_dim = proj_dim
         self.fusion_dim = fusion_dim
         self.num_classes = num_classes
+        if class_names is not None:
+            self.class_names = list(class_names)
+        elif num_classes == 5:
+            self.class_names = list(self.EMOTION_CLASS_NAMES)
+        else:
+            self.class_names = list(self.CLASS_NAMES)
         self.strategy = (
             fusion_strategy
             if isinstance(fusion_strategy, FusionStrategy)
@@ -434,10 +442,11 @@ class MultimodalFusionPipeline:
         with torch.no_grad():
             probs = F.softmax(logits, dim=-1).cpu().numpy()[0]
             pred_idx = int(np.argmax(probs))
-            pred_label = self.CLASS_NAMES[pred_idx]
+            labels = self.class_names if len(self.class_names) == len(probs) else self.CLASS_NAMES
+            pred_label = labels[pred_idx]
             prob_dict = {
-                self.CLASS_NAMES[i]: round(float(probs[i]), 4)
-                for i in range(len(self.CLASS_NAMES))
+                labels[i]: round(float(probs[i]), 4)
+                for i in range(len(labels))
             }
 
         return MultimodalFusionOutput(
@@ -468,6 +477,7 @@ class MultimodalFusionPipeline:
                 "proj_dim": self.proj_dim,
                 "fusion_dim": self.fusion_dim,
                 "num_classes": self.num_classes,
+                "class_names": self.class_names,
                 "fusion_strategy": self.strategy.value,
             },
             "status": self.status.value,
@@ -492,6 +502,8 @@ class MultimodalFusionPipeline:
                 f"Checkpoint config {cfg} does not match pipeline dimensions "
                 f"(text={self.text_dim}, audio={self.audio_dim})"
             )
+        if cfg.get("class_names"):
+            self.class_names = list(cfg["class_names"])
 
         self.model.load_state_dict(data["model_state_dict"])
         self.is_trained = bool(data.get("is_trained", False))

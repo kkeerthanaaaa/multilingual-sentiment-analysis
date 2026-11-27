@@ -1,8 +1,8 @@
 {
   "model_type": "three_class_sentiment",
-  "classifier": "Hybrid Ensemble (Calibrated LinearSVC + Balanced LogReg + ComplementNB + XLM-R LogReg)",
+  "classifier": "Hybrid Ensemble (Minority-Balanced TF-IDF LogReg + XLM-R LogReg)",
   "feature_extractors": "Word TF-IDF (1-3) + Char TF-IDF (2-6) + XLM-RoBERTa (768-d) Hybrid Blend",
-  "train_samples": 5615,
+  "train_samples": 9856,
   "test_samples": 1404,
   "classes": [
     "negative",
@@ -10,48 +10,48 @@
     "positive"
   ],
   "train_class_distribution": {
-    "positive": 2760,
-    "negative": 2691,
-    "neutral": 164
+    "negative": 4396,
+    "positive": 4396,
+    "neutral": 1064
   },
   "test_class_distribution": {
     "positive": 692,
     "negative": 673,
     "neutral": 39
   },
-  "overall_accuracy": 0.8818,
-  "macro_f1": 0.7773,
-  "macro_precision": 0.9206,
-  "macro_recall": 0.7256,
+  "overall_accuracy": 0.8825,
+  "macro_f1": 0.8332,
+  "macro_precision": 0.8846,
+  "macro_recall": 0.7986,
   "per_language_accuracy": {
-    "assamese": 0.8739,
-    "bhojpuri": 0.5,
+    "assamese": 0.8913,
+    "bhojpuri": 0.75,
     "bodo": 0.8348,
-    "dogri": 1.0,
-    "kannada": 0.9052,
+    "dogri": 0.6667,
+    "kannada": 0.9009,
     "konkani": 0.6667,
-    "malayalam": 0.8966,
-    "santali": 0.6667,
-    "tamil": 0.8836,
-    "telugu": 0.9052,
+    "malayalam": 0.8879,
+    "santali": 0.3333,
+    "tamil": 0.9009,
+    "telugu": 0.8922,
     "tulu": 1.0
   },
-  "classification_report": "              precision    recall  f1-score   support\n\n    negative     0.8630    0.9079    0.8849       673\n     neutral     1.0000    0.3846    0.5556        39\n    positive     0.8987    0.8844    0.8915       692\n\n    accuracy                         0.8818      1404\n   macro avg     0.9206    0.7256    0.7773      1404\nweighted avg     0.8844    0.8818    0.8790      1404\n",
+  "classification_report": "              precision    recall  f1-score   support\n\n    negative     0.8691    0.8975    0.8830       673\n     neutral     0.8889    0.6154    0.7273        39\n    positive     0.8959    0.8829    0.8894       692\n\n    accuracy                         0.8825      1404\n   macro avg     0.8846    0.7986    0.8332      1404\nweighted avg     0.8828    0.8825    0.8818      1404\n",
   "confusion_matrix": [
     [
-      611,
-      0,
-      62
+      604,
+      3,
+      66
     ],
     [
-      17,
-      15,
-      7
+      10,
+      24,
+      5
     ],
     [
-      80,
+      81,
       0,
-      612
+      611
     ]
   ],
   "confusion_matrix_labels": [
